@@ -1,0 +1,205 @@
+<?php
+
+namespace PortalNFSe;
+
+use RuntimeException;
+
+defined('ABSPATH') || exit;
+
+final class Banco
+{
+    public const STATUS = [
+        'revisao' => 'Em revisão', 'enviando' => 'Transmitindo', 'verificar' => 'Consultar SEFIN',
+        'rejeitado' => 'Rejeitado', 'emitido' => 'Emitido', 'cancelando' => 'Cancelando',
+        'verificar_cancelamento' => 'Consultar cancelamento', 'cancelado' => 'Cancelado',
+    ];
+    private const DB_VERSION = '1';
+
+    private static function tabela(): string
+    {
+        global $wpdb;
+        return $wpdb->prefix . 'portal_nfse_movimentos';
+    }
+
+    public static function instalar(): void
+    {
+        global $wpdb;
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        $table = self::tabela();
+        $collate = $wpdb->get_charset_collate();
+        dbDelta("CREATE TABLE $table (
+            id bigint unsigned NOT NULL AUTO_INCREMENT,
+            ambiente varchar(12) NOT NULL,
+            cnpj varchar(14) NOT NULL,
+            referencia varchar(100) NOT NULL,
+            ref_hash char(64) NOT NULL,
+            import_hash char(64) NOT NULL,
+            origem varchar(8) NOT NULL,
+            estado varchar(28) NOT NULL,
+            dados longtext NOT NULL,
+            competencia date NOT NULL,
+            valor decimal(17,2) NOT NULL,
+            dps_id varchar(45) DEFAULT NULL,
+            serie varchar(5) DEFAULT NULL,
+            dps_numero varchar(15) DEFAULT NULL,
+            hash_envio char(64) DEFAULT NULL,
+            chave varchar(50) DEFAULT NULL,
+            numero_nfse varchar(20) DEFAULT NULL,
+            xml_dps longtext,
+            xml_nfse longtext,
+            xml_evento longtext,
+            mensagem text,
+            criado_em datetime NOT NULL,
+            atualizado_em datetime NOT NULL,
+            emitido_em datetime DEFAULT NULL,
+            cancelado_em datetime DEFAULT NULL,
+            operador bigint unsigned NOT NULL DEFAULT 0,
+            revisao bigint unsigned NOT NULL DEFAULT 0,
+            PRIMARY KEY  (id),
+            UNIQUE KEY movimento (ambiente,cnpj,ref_hash),
+            UNIQUE KEY dps (ambiente,dps_id),
+            KEY fila (ambiente,estado,id)
+        ) $collate;");
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table) {
+            update_option('portal_nfse_curitiba_db', self::DB_VERSION, false);
+        }
+    }
+
+    public static function atualizar(): void
+    {
+        if (get_option('portal_nfse_curitiba_db') !== self::DB_VERSION) {
+            self::instalar();
+        }
+    }
+
+    public static function temMovimentos(): bool
+    {
+        global $wpdb;
+        return (bool) $wpdb->get_var('SELECT id FROM ' . self::tabela() . ' LIMIT 1');
+    }
+
+    public static function temDps(): bool
+    {
+        global $wpdb;
+        return (bool) $wpdb->get_var('SELECT id FROM ' . self::tabela() . ' WHERE dps_id IS NOT NULL LIMIT 1');
+    }
+
+    public static function buscar(int $id): ?array
+    {
+        global $wpdb;
+        return $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::tabela() . ' WHERE id = %d', $id), ARRAY_A);
+    }
+
+    public static function referencia(string $ambiente, string $cnpj, string $ref): ?array
+    {
+        global $wpdb;
+        return $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::tabela() . ' WHERE ambiente = %s AND cnpj = %s AND ref_hash = %s',
+            $ambiente, $cnpj, hash('sha256', strtolower($ref))), ARRAY_A);
+    }
+
+    public static function importar(array $data, string $ambiente, string $cnpj, string $origem): array
+    {
+        global $wpdb;
+        $json = self::json($data);
+        $hash = self::hash($data);
+        $refHash = hash('sha256', strtolower($data['referencia']));
+        $previous = $wpdb->suppress_errors(true);
+        try {
+            $ok = $wpdb->insert(self::tabela(), [
+                'ambiente' => $ambiente, 'cnpj' => $cnpj, 'referencia' => $data['referencia'],
+                'ref_hash' => $refHash, 'import_hash' => $hash, 'origem' => $origem, 'estado' => 'revisao',
+                'dados' => $json, 'competencia' => $data['competencia'], 'valor' => $data['valor'],
+                'criado_em' => self::agora(), 'atualizado_em' => self::agora(), 'operador' => get_current_user_id(),
+            ]);
+            $id = (int) $wpdb->insert_id;
+        } finally {
+            $wpdb->suppress_errors($previous);
+        }
+        if ($ok) {
+            $row = self::buscar($id);
+            if ($row) {
+                return ['resultado' => 'criado', 'movimento' => $row];
+            }
+        }
+        $row = self::referencia($ambiente, $cnpj, $data['referencia']);
+        if (!$row) {
+            throw new RuntimeException('Não foi possível gravar o movimento. Confira a instalação do plugin.');
+        }
+        if ($row['import_hash'] !== $hash && self::hash(self::dados($row)) !== $hash) {
+            return ['resultado' => 'conflito', 'movimento' => $row];
+        }
+        return ['resultado' => 'ja_existia', 'movimento' => $row];
+    }
+
+    public static function editar(array $row, array $data): void
+    {
+        if (!in_array($row['estado'], ['revisao', 'rejeitado'], true) || $data['referencia'] !== $row['referencia']) {
+            throw new RuntimeException('O movimento precisa estar em revisão ou rejeitado para ser editado.');
+        }
+        self::transicao($row, [
+            'dados' => self::json($data), 'competencia' => $data['competencia'], 'valor' => $data['valor'],
+            'estado' => 'revisao', 'mensagem' => null,
+        ]);
+    }
+
+    public static function transicao(array $row, array $changes): array
+    {
+        global $wpdb;
+        $revision = (int) $row['revisao'];
+        $where = ['id' => (int) $row['id'], 'estado' => $row['estado'], 'revisao' => $revision];
+        $ok = $wpdb->update(self::tabela(), $changes + ['atualizado_em' => self::agora(), 'operador' => get_current_user_id(), 'revisao' => $revision + 1], $where);
+        if ($ok !== 1) {
+            throw new RuntimeException('O movimento mudou ou a gravação falhou. Atualize a página e consulte o estado atual.');
+        }
+        $fresh = self::buscar((int) $row['id']);
+        if (!$fresh || (int) $fresh['revisao'] !== $revision + 1) {
+            throw new RuntimeException('O movimento mudou. Atualize a página antes de continuar.');
+        }
+        return $fresh;
+    }
+
+    public static function fila(string $ambiente, string $estado, string $search, int $page): array
+    {
+        global $wpdb;
+        $table = self::tabela();
+        $where = ' WHERE ambiente = %s';
+        $args = [$ambiente];
+        if (isset(self::STATUS[$estado])) {
+            $where .= ' AND estado = %s';
+            $args[] = $estado;
+        }
+        if ($search !== '') {
+            $term = '%' . $wpdb->esc_like($search) . '%';
+            $where .= ' AND (referencia LIKE %s OR chave LIKE %s)';
+            array_push($args, $term, $term);
+        }
+        $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table" . $where, $args));
+        $pages = max(1, (int) ceil($total / 25));
+        $page = max(1, min($page, $pages));
+        $items = $wpdb->get_results($wpdb->prepare("SELECT id, referencia, origem, estado, competencia, valor, dados, chave FROM $table"
+            . $where . ' ORDER BY id DESC LIMIT 25 OFFSET %d', array_merge($args, [($page - 1) * 25])), ARRAY_A);
+        $counts = $wpdb->get_results($wpdb->prepare("SELECT estado, COUNT(*) AS total FROM $table WHERE ambiente = %s GROUP BY estado", $ambiente), OBJECT_K);
+        return ['items' => $items ?: [], 'total' => $total, 'page' => $page, 'pages' => $pages, 'counts' => $counts ?: []];
+    }
+
+    public static function dados(array $row): array
+    {
+        return json_decode($row['dados'], true, 16, JSON_THROW_ON_ERROR);
+    }
+
+    public static function agora(): string
+    {
+        return gmdate('Y-m-d H:i:s');
+    }
+
+    private static function json(array $data): string
+    {
+        return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    }
+
+    private static function hash(array $data): string
+    {
+        $data['referencia'] = strtolower($data['referencia']);
+        return hash('sha256', self::json($data));
+    }
+}

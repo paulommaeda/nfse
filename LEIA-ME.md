@@ -1,0 +1,34 @@
+# Portal NFS-e Curitiba 1.0.0
+
+Plugin independente para receber movimentos de serviços prestados em Curitiba, conferi-los e emitir NFS-e pelo Emissor Nacional. Cada instalação cadastra um CNPJ. As filas de homologação e produção mantêm referências e documentos separados.
+
+## Instalação
+
+1. No WordPress, abra **Plugins → Adicionar plugin → Enviar plugin** e instale o ZIP. Ative o plugin.
+2. Em **Portal NFS-e → Configurações**, cadastre o CNPJ do prestador, a inscrição municipal quando aplicável, o regime tributário e uma série exclusiva para este emissor. O número da DPS é o ID do movimento na fila somado ao número inicial de referência menos um. Pode haver saltos na sequência.
+3. Mantenha **Homologação** selecionada. No próprio painel em HTTPS, importe o certificado A1 em `.pfx` ou `.p12` e teste a conexão. O conteúdo do A1 é armazenado criptografado no banco com uma chave derivada do salt de autenticação do WordPress. Após alteração do salt, carregue o certificado novamente.
+4. Em **Importar planilha**, baixe o modelo XLSX ou CSV, preencha os movimentos e envie o arquivo. Confira o resultado de cada linha. Em **Movimentos**, abra um registro, confira os dados fiscais e use **Emitir NFS-e**. A opção **Emitir selecionados** permite transmitir os movimentos marcados na página.
+5. Após homologar a emissão com os dados do contribuinte, valide os códigos do serviço, retenções e enquadramento com a contabilidade. A ativação de **Produção** fica nas configurações. Importe os movimentos para a fila de produção e confira o ambiente antes de emitir.
+6. Em **API do ERP**, gere a chave e copie-a para a configuração do ERP. O arquivo [API-ERP.md](API-ERP.md) descreve a integração. O ERP pode enviar e consultar movimentos. A transmissão fiscal é acionada no painel do plugin.
+
+Requisitos do servidor: WordPress 6.2+, PHP 8.1+ em 64 bits, HTTPS e extensões DOM, OpenSSL, Sodium, cURL e zlib. Para XLSX, são necessárias também Zip e SimpleXML. A comunicação de saída em HTTPS precisa alcançar a SEFIN Nacional; o transporte do certificado usa cURL com suporte a certificado de cliente em PEM. Se o WordPress usa um proxy reverso, configure-o para reconhecer HTTPS. Em multisite, configure cada site individualmente.
+
+## Atualização do plugin
+
+O WordPress verifica as versões no repositório público [paulommaeda/nfse](https://github.com/paulommaeda/nfse). Em **Plugins → Plugins instalados → Portal NFS-e Curitiba**, use **Ativar atualizações automáticas** para permitir que o WordPress instale as próximas versões. O botão de verificar em **Painel → Atualizações** permite consultar atualizações disponíveis. O site precisa alcançar `raw.githubusercontent.com` por HTTPS.
+
+## Planilhas e revisão
+
+Use a primeira aba **Movimentos** no XLSX. A primeira linha preenchida contém os nomes das colunas do modelo. Colunas opcionais podem ser omitidas. Os limites são 500 movimentos e 5 MB por arquivo. O CSV aceita `;` ou `,`, com aspas em valores que contêm o próprio separador. Use UTF-8. Cole valores nas células com fórmulas antes de importar.
+
+Use uma referência estável para a mesma operação fiscal, como `ERP-RECEBIMENTO-1532`. Se o movimento puder chegar pelo ERP e pela planilha, mantenha a mesma referência nos dois canais. Uma repetição com os mesmos dados retorna o registro existente. Uma referência repetida com dados diferentes resulta em conflito. Para corrigir a fila, edite o movimento existente em **Movimentos** enquanto estiver em revisão ou rejeitado. Documentos e códigos devem estar em formato texto na planilha para preservar zeros à esquerda. Não envie planilhas que já tenham sido emitidas por outro sistema como se fossem movimentos novos.
+
+Em caso de resposta inconclusiva, abra o movimento e escolha **Consultar SEFIN**. O portal consulta o identificador da DPS e confere o XML retornado. Se for necessário reenviar, **Reconsultar e reenviar mesma DPS** preserva a identificação fiscal. Se a nota localizada for de outro movimento, confira a numeração e o documento no Emissor Nacional.
+
+Após a autorização, baixe o XML da NFS-e pelo painel. A consulta oficial de produção dá acesso ao documento emitido pelo contribuinte e ao DANFSe, conforme a disponibilidade do portal. O cancelamento com evento direto `101101` está disponível para notas emitidas por esta instalação, sujeito às regras municipais e ao retorno da SEFIN. O pedido administrativo, a substituição e a impressão local do DANFSe ficam fora desta versão.
+
+## Escopo fiscal
+
+O plugin prepara DPS do prestador com município de prestação em Curitiba, tomador identificado no Brasil e destinatário igual ao tomador. Dá suporte à tributação do ISS, imunidade e não incidência, retenção pelo tomador, grupos opcionais de totais de tributos e classificação básica de IBS/CBS. Operações que exigem deduções, construção civil, intermediário, comércio exterior, benefícios específicos ou outros grupos fiscais devem ser tratadas pelo Emissor Nacional ou por uma integração que cubra o cenário. O plugin leva os parâmetros preenchidos à SEFIN, que valida as regras fiscais do contribuinte e da competência.
+
+O leiaute nacional é selecionado pelo ambiente e pela data de emissão. O pacote `20261124` atende à homologação e à entrada em produção prevista para 07/12/2026. Revise as notas técnicas antes de operar com cronogramas posteriores. Os XSDs inclusos usam como referência o [Portal Nacional da NFS-e](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica) e a cópia versionada em [nfse-nacional/nfse-php](https://github.com/nfse-nacional/nfse-php/tree/03781dd3d1f1314f41f5a36bc43bb8d4093e9d7e/references/schemas). Na cópia local de 09/02/2026, a expressão da série foi adaptada à sintaxe XSD. Consulte também o [cronograma da Nota Técnica 009](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/atualizacoes-e-implantacoes/cronograma-das-releases-da-nota-tecnica-009).

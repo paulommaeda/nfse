@@ -1,0 +1,69 @@
+.nfse-wrap {
+    --nfse-ink: #172b42;
+    --nfse-muted: #586b7e;
+    --nfse-line: #dbe4ec;
+    --nfse-accent: #166481;
+    color: var(--nfse-ink);
+    max-width: 1380px;
+}
+
+.nfse-wrap [hidden] { display: none !important; }
+.nfse-header, .nfse-card-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.nfse-header { padding: 22px 0 16px; }
+.nfse-header h1 { font-size: 28px; font-weight: 650; color: var(--nfse-ink); }
+.nfse-header p { margin: 4px 0 0; color: var(--nfse-muted); }
+.nfse-tabs { display: flex; flex-wrap: wrap; gap: 4px 18px; border-bottom: 1px solid var(--nfse-line); margin-bottom: 18px; }
+.nfse-tabs a { color: var(--nfse-muted); text-decoration: none; padding: 12px 4px; font-weight: 600; border-bottom: 2px solid transparent; }
+.nfse-tabs a[aria-current="page"] { color: var(--nfse-accent); border-color: var(--nfse-accent); }
+.nfse-card { border: 1px solid var(--nfse-line); border-radius: 11px; background: #fff; padding: 20px; margin: 14px 0; }
+.nfse-card h2 { margin: 0 0 10px; font-size: 17px; }
+.nfse-card-header h2 { margin: 0; overflow-wrap: anywhere; }
+.nfse-card details > summary { font-size: 14px; font-weight: 650; cursor: pointer; }
+.nfse-card details[open] > summary { margin-bottom: 16px; }
+.nfse-card p.description, .nfse-empty { color: var(--nfse-muted); }
+.nfse-settings { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.nfse-fields, .nfse-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.nfse-field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; min-width: 0; }
+.nfse-field input:not([type="file"]), .nfse-field select, .nfse-field textarea { width: 100%; max-width: 100%; min-height: 34px; font-weight: 400; }
+.nfse-field input[type="file"] { max-width: 100%; }
+.nfse-card form .submit { margin: 12px 0 0; padding: 0; }
+.nfse-counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.nfse-counters a { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-decoration: none; color: var(--nfse-ink); background: #fff; border: 1px solid var(--nfse-line); border-radius: 9px; padding: 14px; }
+.nfse-counters a:hover { border-color: var(--nfse-accent); }
+.nfse-counters strong { font-size: 19px; }
+.nfse-filters { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(155px, 1fr) minmax(170px, 1.4fr) auto; gap: 10px; align-items: end; margin: 15px 0; }
+.nfse-overflow { overflow: auto; }
+.nfse-overflow .widefat th, .nfse-overflow .widefat td { vertical-align: middle; }
+.nfse-overflow .widefat td small { display: block; color: var(--nfse-muted); margin-top: 3px; }
+.nfse-ref { font-weight: 650; white-space: nowrap; }
+.nfse-checkbox { width: 25px; }
+.nfse-badge { display: inline-flex; align-items: center; border-radius: 16px; padding: 3px 9px; font-size: 12px; line-height: 1.4; font-weight: 650; white-space: nowrap; color: #1f466d; background: #eaf3fc; }
+.nfse-emitido { color: #195b37; background: #e5f4eb; }
+.nfse-rejeitado, .nfse-cancelado { color: #8a2e38; background: #fcecef; }
+.nfse-verificar, .nfse-verificar_cancelamento, .nfse-producao { color: #704b0a; background: #fff1d7; }
+.nfse-summary dt { color: var(--nfse-muted); }
+.nfse-summary dd { margin: 3px 0 0; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nfse-wide { grid-column: 1 / -1; }
+.nfse-batch-tools, .nfse-actions, .nfse-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nfse-batch-tools { margin-bottom: 10px; }
+.nfse-batch-tools p { margin: 0; }
+.nfse-feedback { background: #f2f6fa; border-left: 3px solid var(--nfse-accent); padding: 10px 12px; overflow-wrap: anywhere; }
+.nfse-wrap a:focus-visible, .nfse-wrap button:focus-visible { outline: 2px solid var(--nfse-accent); outline-offset: 2px; }
+
+@media (max-width: 1020px) {
+    .nfse-settings { display: block; }
+}
+
+@media (max-width: 782px) {
+    .nfse-header { padding-top: 12px; }
+    .nfse-card { padding: 14px; }
+    .nfse-counters, .nfse-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nfse-overflow .widefat { min-width: 570px; }
+}
+
+@media (max-width: 460px) {
+    .nfse-fields, .nfse-summary { grid-template-columns: minmax(0, 1fr); }
+    .nfse-card-header { align-items: start; }
+    .nfse-header h1 { font-size: 23px; }
+    .nfse-counters a { padding: 10px; }
+}

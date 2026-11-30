@@ -1,0 +1,320 @@
+<?php
+
+namespace PortalNFSe;
+
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
+use RuntimeException;
+
+defined('ABSPATH') || exit;
+
+final class Sefin
+{
+    public const NS = 'http://www.sped.fazenda.gov.br/nfse';
+    private const DSIG = 'http://www.w3.org/2000/09/xmldsig#';
+    private const C14N = 'http://www.w3.org/TR/2001/REC-xml-c14n-20010315';
+    private const MAX_RESPONSE = 10 * 1024 * 1024;
+
+    public function __construct(private string $ambiente, private array $cert) {}
+
+    public static function dpsId(string $cnpj, string $serie, string $numero): string
+    {
+        return 'DPS' . MUNICIPIO . '2' . $cnpj . str_pad($serie, 5, '0', STR_PAD_LEFT) . str_pad($numero, 15, '0', STR_PAD_LEFT);
+    }
+
+    public function dps(array $row, array $emissor, array $movimento): string
+    {
+        $agora = Config::agora();
+        $novo = $this->ambiente === 'homologacao' || $agora->format('Y-m-d') >= '2026-12-07';
+        $xml = $this->documento('DPS');
+        $inf = self::el($xml->documentElement, 'infDPS');
+        $inf->setAttribute('Id', $row['dps_id']);
+        self::campos($inf, [
+            'tpAmb' => $this->codigoAmbiente(), 'dhEmi' => $agora->format('Y-m-d\TH:i:sP'),
+            'verAplic' => 'PortalNFSe-' . VERSION, 'serie' => $row['serie'], 'nDPS' => $row['dps_numero'],
+            'dCompet' => $movimento['competencia'], 'tpEmit' => '1', 'finNFSe' => $novo ? '0' : '', 'cLocEmi' => MUNICIPIO,
+        ]);
+        $prest = self::el($inf, 'prest');
+        self::campos($prest, ['CNPJ' => $row['cnpj'], 'IM' => $emissor['im']]);
+        self::campos(self::el($prest, 'regTrib'), [
+            'opSimpNac' => $emissor['simples'], 'regApTribSN' => $emissor['apuracao'], 'regEspTrib' => $emissor['especial'],
+        ]);
+
+        $toma = self::el($inf, 'toma');
+        self::campos($toma, [
+            strlen($movimento['tomador_documento']) === 11 ? 'CPF' : 'CNPJ' => $movimento['tomador_documento'],
+            'xNome' => $movimento['tomador_nome'],
+        ]);
+        if ($movimento['tomador_cep'] !== '') {
+            $end = self::el($toma, 'end');
+            self::campos(self::el($end, 'endNac'), ['cMun' => $movimento['tomador_municipio'], 'CEP' => $movimento['tomador_cep']]);
+            self::campos($end, ['xLgr' => $movimento['tomador_logradouro'], 'nro' => $movimento['tomador_numero'],
+                'xCpl' => $movimento['tomador_complemento'], 'xBairro' => $movimento['tomador_bairro']]);
+        }
+        self::campos($toma, ['email' => $movimento['tomador_email']]);
+        if ($novo) {
+            self::el($inf, 'indDest', '0');
+        }
+
+        $serv = self::el($inf, 'serv');
+        self::el(self::el($serv, 'locPrest'), 'cLocPrestacao', MUNICIPIO);
+        self::campos(self::el($serv, 'cServ'), [
+            'cTribNac' => $movimento['codigo_servico'], 'cTribMun' => $movimento['codigo_municipal'],
+            'cNBS' => $movimento['nbs'], 'xDescServ' => $movimento['descricao'],
+        ]);
+        self::tributos($inf, $movimento, $emissor);
+        if ($movimento['ibscbs_operacao'] !== '') {
+            self::ibscbs($inf, $movimento, $novo);
+        }
+        $this->assinar($inf);
+        return $this->validar($xml, $novo ? '20261124' : '20260209', 'DPS_v1.01.xsd');
+    }
+
+    private static function tributos(DOMElement $inf, array $move, array $emissor): void
+    {
+        $valores = self::el($inf, 'valores');
+        self::el(self::el($valores, 'vServPrest'), 'vServ', $move['valor']);
+        $trib = self::el($valores, 'trib');
+        self::campos(self::el($trib, 'tribMun'), [
+            'tribISSQN' => $move['iss_tributacao'], 'tpImunidade' => $move['iss_imunidade'],
+            'tpRetISSQN' => $move['iss_retencao'], 'pAliq' => $move['iss_aliquota'],
+        ]);
+        $federais = array_filter(['vRetCP' => $move['retencao_inss'], 'vRetIRRF' => $move['retencao_irrf'], 'vRetCSLL' => $move['retencao_csll']], 'strlen');
+        if ($federais) {
+            self::campos(self::el($trib, 'tribFed'), $federais);
+        }
+        $total = self::el($trib, 'totTrib');
+        if ($move['tributos_simples'] !== '') {
+            if ($emissor['simples'] !== '3') {
+                throw new RuntimeException('O total aproximado do Simples é aplicável ao emissor ME/EPP optante.');
+            }
+            self::el($total, 'pTotTribSN', $move['tributos_simples']);
+        } elseif ($move['tributos_federais'] !== '') {
+            self::campos(self::el($total, 'pTotTrib'), [
+                'pTotTribFed' => $move['tributos_federais'], 'pTotTribEst' => $move['tributos_estaduais'], 'pTotTribMun' => $move['tributos_municipais'],
+            ]);
+        } else {
+            self::el($total, 'indTotTrib', '0');
+        }
+    }
+
+    private static function ibscbs(DOMElement $inf, array $move, bool $novo): void
+    {
+        $group = self::el($inf, 'IBSCBS');
+        self::campos($group, [
+            'finNFSe' => $novo ? '' : '0', 'indFinal' => $move['ibscbs_consumo_pessoal'],
+            'cIndOp' => $move['ibscbs_operacao'], 'indDest' => $novo ? '' : '0',
+        ]);
+        $trib = self::el(self::el($group, 'valores'), 'trib');
+        if (!$novo) {
+            $trib = self::el($trib, 'gIBSCBS');
+        }
+        self::campos($trib, ['CST' => $move['ibscbs_cst'], 'cClassTrib' => $move['ibscbs_classificacao']]);
+    }
+
+    public function cancelamento(array $row, string $codigo, string $motivo): string
+    {
+        $xml = $this->documento('pedRegEvento');
+        $inf = self::el($xml->documentElement, 'infPedReg');
+        $inf->setAttribute('Id', 'PRE' . $row['chave'] . '101101');
+        self::campos($inf, [
+            'tpAmb' => $this->codigoAmbiente(), 'verAplic' => 'PortalNFSe-' . VERSION,
+            'dhEvento' => Config::agora()->format('Y-m-d\TH:i:sP'), 'CNPJAutor' => $row['cnpj'], 'chNFSe' => $row['chave'],
+        ]);
+        self::campos(self::el($inf, 'e101101'), ['xDesc' => 'Cancelamento de NFS-e', 'cMotivo' => $codigo, 'xMotivo' => $motivo]);
+        $this->assinar($inf);
+        return $this->validar($xml, '20261124', 'pedRegEvento_v1.01.xsd');
+    }
+
+    private function codigoAmbiente(): string
+    {
+        return $this->ambiente === 'producao' ? '1' : '2';
+    }
+
+    private function documento(string $root): DOMDocument
+    {
+        if (!class_exists(DOMDocument::class) || !function_exists('openssl_sign')) {
+            throw new RuntimeException('A emissão requer as extensões DOM e OpenSSL no servidor.');
+        }
+        $doc = new DOMDocument('1.0', 'UTF-8');
+        $root = $doc->appendChild($doc->createElementNS(self::NS, $root));
+        $root->setAttribute('versao', '1.01');
+        return $doc;
+    }
+
+    private static function campos(DOMElement $parent, array $campos): void
+    {
+        foreach ($campos as $key => $value) {
+            if ($value !== '') {
+                self::el($parent, $key, $value);
+            }
+        }
+    }
+
+    private static function el(DOMElement $parent, string $tag, ?string $value = null, string $ns = self::NS): DOMElement
+    {
+        $doc = $parent->ownerDocument;
+        $node = $parent->appendChild($doc->createElementNS($ns, $tag));
+        if ($value !== null) {
+            $node->appendChild($doc->createTextNode(self::textoXml($value)));
+        }
+        return $node;
+    }
+
+    public static function textoXml(string $value): string
+    {
+        return preg_replace('/[\r\n\t]+/u', ' ', $value);
+    }
+
+    private function assinar(DOMElement $inf): void
+    {
+        $digest = base64_encode(hash('sha1', $inf->C14N(), true));
+        $ns = self::DSIG;
+        $signature = self::el($inf->parentNode, 'Signature', null, $ns);
+        $signed = self::el($signature, 'SignedInfo', null, $ns);
+        self::el($signed, 'CanonicalizationMethod', null, $ns)->setAttribute('Algorithm', self::C14N);
+        self::el($signed, 'SignatureMethod', null, $ns)->setAttribute('Algorithm', $ns . 'rsa-sha1');
+        $ref = self::el($signed, 'Reference', null, $ns);
+        $ref->setAttribute('URI', '#' . $inf->getAttribute('Id'));
+        $transforms = self::el($ref, 'Transforms', null, $ns);
+        self::el($transforms, 'Transform', null, $ns)->setAttribute('Algorithm', $ns . 'enveloped-signature');
+        self::el($transforms, 'Transform', null, $ns)->setAttribute('Algorithm', self::C14N);
+        self::el($ref, 'DigestMethod', null, $ns)->setAttribute('Algorithm', $ns . 'sha1');
+        self::el($ref, 'DigestValue', $digest, $ns);
+        if (!@openssl_sign($signed->C14N(), $bytes, $this->cert['pkey'], OPENSSL_ALGO_SHA1)) {
+            throw new RuntimeException('O servidor não conseguiu produzir a assinatura XML exigida pelo Emissor Nacional.');
+        }
+        self::el($signature, 'SignatureValue', base64_encode($bytes), $ns);
+        $cert = preg_replace('/-----[^\r\n]+-----|\s+/', '', $this->cert['cert']);
+        $x509 = self::el(self::el($signature, 'KeyInfo', null, $ns), 'X509Data', null, $ns);
+        self::el($x509, 'X509Certificate', $cert, $ns);
+    }
+
+    private function validar(DOMDocument $doc, string $schema, string $name): string
+    {
+        $path = dirname(__DIR__) . '/schemas/' . $schema . '/' . $name;
+        if (!@$doc->schemaValidate($path)) {
+            throw new RuntimeException('O XML gerado não atende ao leiaute nacional. Confira os dados fiscais e a versão do plugin.');
+        }
+        $xml = $doc->saveXML($doc->documentElement);
+        if (!is_string($xml)) {
+            throw new RuntimeException('Não foi possível gerar o XML fiscal.');
+        }
+        return '<?xml version="1.0" encoding="UTF-8"?>' . $xml;
+    }
+
+    public function enviar(string $xml): array
+    {
+        return $this->request('POST', '/nfse', ['dpsXmlGZipB64' => self::empacotar($xml)]);
+    }
+
+    public function enviarCancelamento(string $key, string $xml): array
+    {
+        return $this->request('POST', '/nfse/' . $key . '/eventos', ['pedidoRegistroEventoXmlGZipB64' => self::empacotar($xml)]);
+    }
+
+    public function consultarDps(string $id): array
+    {
+        return $this->request('GET', '/dps/' . $id);
+    }
+
+    public function consultarNota(string $key): array
+    {
+        return $this->request('GET', '/nfse/' . $key);
+    }
+
+    public function consultarCancelamento(string $key): array
+    {
+        return $this->request('GET', '/nfse/' . $key . '/eventos/101101/1');
+    }
+
+    private static function empacotar(string $xml): string
+    {
+        if (!function_exists('gzencode') || ($bytes = gzencode($xml)) === false) {
+            throw new RuntimeException('A emissão requer o suporte PHP a GZip.');
+        }
+        return base64_encode($bytes);
+    }
+
+    public static function desempacotar(mixed $payload): string
+    {
+        if (!is_string($payload) || !function_exists('gzdecode')) {
+            throw new RuntimeException('A SEFIN não devolveu um documento XML válido.');
+        }
+        $gzip = base64_decode($payload, true);
+        $xml = $gzip === false ? false : @gzdecode($gzip, self::MAX_RESPONSE);
+        if ($xml === false || $xml === '' || str_contains($xml, "\0") || preg_match('/<!\s*(?:DOCTYPE|ENTITY)/i', $xml)) {
+            throw new RuntimeException('Não foi possível ler o XML devolvido pela SEFIN.');
+        }
+        return $xml;
+    }
+
+    public static function xpath(string $xml): DOMXPath
+    {
+        $doc = new DOMDocument();
+        if (!@$doc->loadXML($xml, LIBXML_NONET)) {
+            throw new RuntimeException('A SEFIN devolveu um XML que não pôde ser interpretado.');
+        }
+        $xp = new DOMXPath($doc);
+        $xp->registerNamespace('n', self::NS);
+        $xp->registerNamespace('s', self::DSIG);
+        return $xp;
+    }
+
+    private function request(string $method, string $path, ?array $payload = null): array
+    {
+        if (!function_exists('curl_init')) {
+            throw new RuntimeException('A comunicação com a SEFIN requer a extensão cURL.');
+        }
+        $base = $this->ambiente === 'producao' ? 'https://sefin.nfse.gov.br/SefinNacional' : 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional';
+        $file = tmpfile();
+        if (!$file) {
+            throw new RuntimeException('Não foi possível preparar a autenticação TLS no servidor.');
+        }
+        try {
+            $bundle = implode("\n", array_merge([$this->cert['cert']], $this->cert['extracerts'] ?? [], [$this->cert['pkey']]));
+            if (fwrite($file, $bundle) !== strlen($bundle) || !fflush($file)) {
+                throw new RuntimeException('Não foi possível preparar o certificado para a conexão TLS.');
+            }
+            $uri = stream_get_meta_data($file)['uri'];
+            $curl = curl_init($base . $path);
+            $body = '';
+            $args = [
+                CURLOPT_CUSTOMREQUEST => $method, CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_TIMEOUT => 16,
+                CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2,
+                CURLOPT_SSLCERT => $uri, CURLOPT_SSLKEY => $uri, CURLOPT_SSLCERTTYPE => 'PEM', CURLOPT_SSLKEYTYPE => 'PEM',
+                CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json'],
+                CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
+                    if (strlen($body) + strlen($chunk) > self::MAX_RESPONSE) {
+                        return 0;
+                    }
+                    $body .= $chunk;
+                    return strlen($chunk);
+                },
+            ];
+            if ($payload !== null) {
+                $args[CURLOPT_POSTFIELDS] = wp_json_encode($payload, JSON_UNESCAPED_SLASHES);
+            }
+            if (!curl_setopt_array($curl, $args) || curl_exec($curl) === false) {
+                throw new RuntimeException('A comunicação com a SEFIN falhou (cURL ' . curl_errno($curl) . ').');
+            }
+            return ['http' => (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), 'dados' => json_decode($body, true, 32) ?: []];
+        } finally {
+            fclose($file);
+        }
+    }
+
+    public static function mensagem(array $res): string
+    {
+        $details = [];
+        $errors = $res['dados']['erros'] ?? (isset($res['dados']['erro']) ? [$res['dados']['erro']] : []);
+        foreach (is_array($errors) ? array_slice($errors, 0, 8) : [] as $entry) {
+            if (is_array($entry)) {
+                $msg = array_filter(array_intersect_key($entry, array_flip(['codigo', 'mensagem', 'descricao', 'complemento'])), 'is_string');
+                $details[] = implode(' ', $msg);
+            }
+        }
+        return 'SEFIN HTTP ' . $res['http'] . ($details ? ' · ' . implode(' | ', $details) : ' · Sem detalhe fiscal no retorno.');
+    }
+}
