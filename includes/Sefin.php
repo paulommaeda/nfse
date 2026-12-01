@@ -216,7 +216,9 @@ final class Sefin
 
     public function consultarDps(string $id): array
     {
-        return $this->request('GET', '/dps/' . $id);
+        // O prefixo pertence ao atributo Id do XML. A rota recebe as 42 posições seguintes.
+        $idConsulta = str_starts_with($id, 'DPS') ? substr($id, 3) : $id;
+        return $this->request('GET', '/dps/' . $idConsulta);
     }
 
     public function consultarNota(string $key): array
@@ -310,8 +312,13 @@ final class Sefin
         $details = [];
         $errors = $res['dados']['erros'] ?? (isset($res['dados']['erro']) ? [$res['dados']['erro']] : []);
         foreach (is_array($errors) ? array_slice($errors, 0, 8) : [] as $entry) {
-            if (is_array($entry)) {
-                $msg = array_filter(array_intersect_key($entry, array_flip(['codigo', 'mensagem', 'descricao', 'complemento'])), 'is_string');
+            if (!is_array($entry)) {
+                continue;
+            }
+            $fields = array_change_key_case($entry, CASE_LOWER);
+            $msg = array_filter(array_intersect_key($fields, array_flip(['codigo', 'mensagem', 'descricao', 'complemento'])),
+                static fn($value) => is_string($value) && trim($value) !== '');
+            if ($msg) {
                 $details[] = implode(' ', $msg);
             }
         }

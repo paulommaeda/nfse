@@ -2,7 +2,7 @@
 
 Plugin WordPress independente para importar movimentos em XLSX ou CSV, emitir NFS-e pelo Emissor Nacional e integrar a fila fiscal com um ERP.
 
-- [Baixar plugin 1.0.0](https://raw.githubusercontent.com/paulommaeda/nfse/main/dist/portal-nfse-curitiba-1.0.0.zip)
+- [Baixar plugin 1.0.1](https://raw.githubusercontent.com/paulommaeda/nfse/main/dist/portal-nfse-curitiba-1.0.1.zip)
 - [Instalação, homologação e escopo](LEIA-ME.md)
 - [Contrato da API do ERP](API-ERP.md)
 
