@@ -315,6 +315,9 @@ final class Admin
         ?>
         <section class="nfse-card"><details <?php echo $editable ? 'open' : ''; ?>>
             <summary><?php echo $editable ? 'Conferir e editar dados fiscais' : 'Dados fiscais do movimento'; ?></summary>
+            <?php if ($editable && Config::atual()['simples'] === '3'): ?>
+                <p class="description">Para ME/EPP, informe o <strong>Total aproximado do Simples (%)</strong> para a competência do movimento. Se os totais foram apurados por esfera, preencha juntos os campos federal, estadual e municipal.</p>
+            <?php endif; ?>
             <?php if ($editable): self::form('editar', (int) $row['id']); ?>
                 <input type="hidden" name="revisao" value="<?php echo esc_attr($row['revisao']); ?>">
             <?php endif; ?>

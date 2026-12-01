@@ -54,8 +54,8 @@ X-NFSE-Token: SUA_CHAVE
 | `tomador_municipio`, `tomador_cep`, `tomador_logradouro`, `tomador_numero`, `tomador_bairro`, `tomador_complemento` | Opcionais em conjunto. Ao informar endereço, preencha os cinco primeiros campos. Use o IBGE de sete dígitos e o CEP de oito. |
 | `iss_tributacao`, `iss_imunidade`, `iss_retencao`, `iss_aliquota` | Tributação `1` tributável (padrão), `2` imunidade ou `4` não incidência. Tipo de imunidade de `0` a `5` quando aplicável. Retenção `1` sem retenção (padrão) ou `2` pelo tomador. A alíquota é um percentual e só deve ser enviada quando aplicável. |
 | `retencao_inss`, `retencao_irrf`, `retencao_csll` | Valores monetários opcionais das retenções federais. |
-| `tributos_simples` | Percentual total aproximado para ME/EPP optante, quando aplicável. |
-| `tributos_federais`, `tributos_estaduais`, `tributos_municipais` | Percentuais aproximados opcionais. Envie os três juntos ou use `tributos_simples`. Ao omitir o grupo, a DPS indica que o total aproximado não foi informado. |
+| `tributos_simples` | Percentual total aproximado para ME/EPP optante. A emissão de ME/EPP exige este campo ou os três percentuais por esfera. |
+| `tributos_federais`, `tributos_estaduais`, `tributos_municipais` | Percentuais aproximados por esfera. Envie os três juntos quando esta for a forma utilizada. |
 | `ibscbs_operacao`, `ibscbs_cst`, `ibscbs_classificacao`, `ibscbs_consumo_pessoal` | Grupo opcional. Forneça os quatro campos quando aplicável, respectivamente `cIndOp` (seis dígitos), `CST` (três), `cClassTrib` (seis), e `0` ou `1` para uso ou consumo pessoal. |
 
 ### Resultado e reenvio

@@ -1,4 +1,4 @@
-# Portal NFS-e Curitiba 1.0.1
+# Portal NFS-e Curitiba 1.0.2
 
 Plugin independente para receber movimentos de serviços prestados em Curitiba, conferi-los e emitir NFS-e pelo Emissor Nacional. Cada instalação cadastra um CNPJ. As filas de homologação e produção mantêm referências e documentos separados.
 
@@ -24,6 +24,8 @@ Use a primeira aba **Movimentos** no XLSX. A primeira linha preenchida contém o
 Use uma referência estável para a mesma operação fiscal, como `ERP-RECEBIMENTO-1532`. Se o movimento puder chegar pelo ERP e pela planilha, mantenha a mesma referência nos dois canais. Uma repetição com os mesmos dados retorna o registro existente. Uma referência repetida com dados diferentes resulta em conflito. Para corrigir a fila, edite o movimento existente em **Movimentos** enquanto estiver em revisão ou rejeitado. Documentos e códigos devem estar em formato texto na planilha para preservar zeros à esquerda. Não envie planilhas que já tenham sido emitidas por outro sistema como se fossem movimentos novos.
 
 Em caso de resposta inconclusiva, abra o movimento e escolha **Consultar SEFIN**. O portal consulta o identificador da DPS e confere o XML retornado. Se for necessário reenviar, **Reconsultar e reenviar mesma DPS** preserva a identificação fiscal. Se a nota localizada for de outro movimento, confira a numeração e o documento no Emissor Nacional.
+
+Na emissão de ME/EPP, preencha **Total aproximado do Simples (%)** para a competência do movimento. Se os totais foram apurados por esfera, preencha juntos os três campos de total aproximado federal, estadual e municipal. Movimentos rejeitados podem ser corrigidos na fila e enviados novamente com a mesma DPS.
 
 Após a autorização, baixe o XML da NFS-e pelo painel. A consulta oficial de produção dá acesso ao documento emitido pelo contribuinte e ao DANFSe, conforme a disponibilidade do portal. O cancelamento com evento direto `101101` está disponível para notas emitidas por esta instalação, sujeito às regras municipais e ao retorno da SEFIN. O pedido administrativo, a substituição e a impressão local do DANFSe ficam fora desta versão.
 

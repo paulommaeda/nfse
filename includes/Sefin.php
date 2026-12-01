@@ -94,6 +94,8 @@ final class Sefin
             self::campos(self::el($total, 'pTotTrib'), [
                 'pTotTribFed' => $move['tributos_federais'], 'pTotTribEst' => $move['tributos_estaduais'], 'pTotTribMun' => $move['tributos_municipais'],
             ]);
+        } elseif ($emissor['simples'] === '3') {
+            throw new RuntimeException('Para ME/EPP, preencha Total aproximado do Simples (%) ou os três totais aproximados (federal, estadual e municipal) nos dados do movimento.');
         } else {
             self::el($total, 'indTotTrib', '0');
         }

@@ -26,13 +26,14 @@ final class Emissao
             $changes += ['serie' => $config['serie'], 'dps_numero' => $numero, 'dps_id' => Sefin::dpsId($row['cnpj'], $config['serie'], $numero)];
         }
         $row = Banco::transicao($row, $changes);
-        $emTransmissao = (bool) $row['xml_dps'];
+        $emTransmissao = !empty($row['xml_dps']) || $reenviar;
         try {
-            if ($emTransmissao || $reenviar) {
+            if ($emTransmissao) {
                 $found = self::localizar($client, $row);
                 if ($found) {
                     return self::registrarNota($row, $found);
                 }
+                $emTransmissao = false;
             }
             $xml = $client->dps($row, $config, Banco::dados($row));
             $row = Banco::transicao($row, ['xml_dps' => $xml, 'hash_envio' => hash('sha256', $row['dados'])]);
