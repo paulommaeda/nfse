@@ -9,6 +9,30 @@ defined('ABSPATH') || exit;
 
 final class Emissao
 {
+    public static function validarXml(array $row): void
+    {
+        if (!in_array($row['estado'], ['revisao', 'rejeitado'], true)) {
+            throw new RuntimeException('A validação local está disponível para movimentos em revisão ou rejeitados.');
+        }
+        $config = Config::emissor($row['ambiente'], false);
+        $client = self::cliente($row, $config);
+        // Use a mesma identificação da emissão, calculada somente em memória nesta ação.
+        $row = array_replace($row, self::novaIdentificacaoDps($row, $config));
+        $client->dps($row, $config, Banco::dados($row));
+    }
+
+    private static function novaIdentificacaoDps(array $row, array $config): array
+    {
+        if ($row['dps_id']) {
+            return [];
+        }
+        $numero = (string) ((int) $row['id'] + (int) $config['inicio'] - 1);
+        if (strlen($numero) > 15) {
+            throw new RuntimeException('O número da DPS excede o limite nacional.');
+        }
+        return ['serie' => $config['serie'], 'dps_numero' => $numero, 'dps_id' => Sefin::dpsId($row['cnpj'], $config['serie'], $numero)];
+    }
+
     public static function emitir(array $row, bool $reenviar = false): array
     {
         $allowed = $reenviar ? ['verificar'] : ['revisao', 'rejeitado'];
@@ -17,14 +41,7 @@ final class Emissao
         }
         $config = Config::emissor($row['ambiente']);
         $client = self::cliente($row, $config);
-        $changes = ['estado' => 'enviando', 'mensagem' => null];
-        if (!$row['dps_id']) {
-            $numero = (string) ((int) $row['id'] + (int) $config['inicio'] - 1);
-            if (strlen($numero) > 15) {
-                throw new RuntimeException('O número da DPS excede o limite nacional.');
-            }
-            $changes += ['serie' => $config['serie'], 'dps_numero' => $numero, 'dps_id' => Sefin::dpsId($row['cnpj'], $config['serie'], $numero)];
-        }
+        $changes = ['estado' => 'enviando', 'mensagem' => null] + self::novaIdentificacaoDps($row, $config);
         $row = Banco::transicao($row, $changes);
         $emTransmissao = !empty($row['xml_dps']) || $reenviar;
         try {

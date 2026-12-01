@@ -15,6 +15,7 @@ final class Sefin
     private const DSIG = 'http://www.w3.org/2000/09/xmldsig#';
     private const C14N = 'http://www.w3.org/TR/2001/REC-xml-c14n-20010315';
     private const MAX_RESPONSE = 10 * 1024 * 1024;
+    private const INICIO_NT009_PRODUCAO = '2026-12-07';
 
     public function __construct(private string $ambiente, private array $cert) {}
 
@@ -26,9 +27,9 @@ final class Sefin
     public function dps(array $row, array $emissor, array $movimento): string
     {
         $agora = Config::agora();
-        $novo = $this->ambiente === 'homologacao' || $agora->format('Y-m-d') >= '2026-12-07';
+        $nt009 = $this->ambiente === 'homologacao' || $agora->format('Y-m-d') >= self::INICIO_NT009_PRODUCAO;
         $destinatarioSeparado = $movimento['destinatario_documento'] !== '';
-        if (!$novo && $destinatarioSeparado && $movimento['ibscbs_operacao'] === '') {
+        if (!$nt009 && $destinatarioSeparado && $movimento['ibscbs_operacao'] === '') {
             throw new RuntimeException('Para identificar um destinatário separado neste leiaute, preencha os quatro campos de IBS/CBS no movimento.');
         }
         $xml = $this->documento('DPS');
@@ -37,7 +38,7 @@ final class Sefin
         self::campos($inf, [
             'tpAmb' => $this->codigoAmbiente(), 'dhEmi' => $agora->format('Y-m-d\TH:i:sP'),
             'verAplic' => 'PortalNFSe-' . VERSION, 'serie' => $row['serie'], 'nDPS' => $row['dps_numero'],
-            'dCompet' => $movimento['competencia'], 'tpEmit' => '1', 'finNFSe' => $novo ? '0' : '', 'cLocEmi' => MUNICIPIO,
+            'dCompet' => $movimento['competencia'], 'tpEmit' => '1', 'finNFSe' => $nt009 ? '0' : '', 'cLocEmi' => MUNICIPIO,
         ]);
         $prest = self::el($inf, 'prest');
         self::campos($prest, ['CNPJ' => $row['cnpj'], 'IM' => $emissor['im']]);
@@ -46,7 +47,7 @@ final class Sefin
         ]);
 
         self::pessoa($inf, 'toma', $movimento, 'tomador');
-        if ($novo) {
+        if ($nt009) {
             self::el($inf, 'indDest', $destinatarioSeparado ? '1' : '0');
             if ($destinatarioSeparado) {
                 self::pessoa($inf, 'dest', $movimento, 'destinatario');
@@ -55,16 +56,22 @@ final class Sefin
 
         $serv = self::el($inf, 'serv');
         self::el(self::el($serv, 'locPrest'), 'cLocPrestacao', MUNICIPIO);
-        self::campos(self::el($serv, 'cServ'), [
+        $cServ = self::el($serv, 'cServ');
+        self::campos($cServ, [
             'cTribNac' => $movimento['codigo_servico'], 'cTribMun' => $movimento['codigo_municipal'],
-            'cNBS' => $movimento['nbs'], 'xDescServ' => $movimento['descricao'],
         ]);
+        // TCCServ é uma sequência. A NT 009 moveu a descrição para depois do NBS.
+        $descricao = $movimento['descricao'];
+        $nbs = $movimento['nbs'];
+        self::campos($cServ, $nt009
+            ? ['cNBS' => $nbs, 'xDescServ' => $descricao]
+            : ['xDescServ' => $descricao, 'cNBS' => $nbs]);
         self::tributos($inf, $movimento, $emissor);
         if ($movimento['ibscbs_operacao'] !== '') {
-            self::ibscbs($inf, $movimento, $novo);
+            self::ibscbs($inf, $movimento, $nt009);
         }
         $this->assinar($inf);
-        return $this->validar($xml, $novo ? '20261124' : '20260209', 'DPS_v1.01.xsd');
+        return $this->validar($xml, $nt009 ? '20261124' : '20260209', 'DPS_v1.01.xsd');
     }
 
     private static function pessoa(DOMElement $parent, string $tag, array $movimento, string $prefixo): void
@@ -111,14 +118,14 @@ final class Sefin
         }
     }
 
-    private static function ibscbs(DOMElement $inf, array $move, bool $novo): void
+    private static function ibscbs(DOMElement $inf, array $move, bool $nt009): void
     {
         $group = self::el($inf, 'IBSCBS');
         self::campos($group, [
-            'finNFSe' => $novo ? '' : '0', 'indFinal' => $move['ibscbs_consumo_pessoal'],
+            'finNFSe' => $nt009 ? '' : '0', 'indFinal' => $move['ibscbs_consumo_pessoal'],
             'cIndOp' => $move['ibscbs_operacao'],
         ]);
-        if (!$novo) {
+        if (!$nt009) {
             $destinatarioSeparado = $move['destinatario_documento'] !== '';
             self::el($group, 'indDest', $destinatarioSeparado ? '1' : '0');
             if ($destinatarioSeparado) {
@@ -126,7 +133,7 @@ final class Sefin
             }
         }
         $trib = self::el(self::el($group, 'valores'), 'trib');
-        if (!$novo) {
+        if (!$nt009) {
             $trib = self::el($trib, 'gIBSCBS');
         }
         self::campos($trib, ['CST' => $move['ibscbs_cst'], 'cClassTrib' => $move['ibscbs_classificacao']]);
@@ -213,14 +220,43 @@ final class Sefin
     private function validar(DOMDocument $doc, string $schema, string $name): string
     {
         $path = dirname(__DIR__) . '/schemas/' . $schema . '/' . $name;
-        if (!@$doc->schemaValidate($path)) {
-            throw new RuntimeException('O XML gerado não atende ao leiaute nacional. Confira os dados fiscais e a versão do plugin.');
+        $contexto = ($this->ambiente === 'producao' ? 'produção' : 'homologação') . ' · ' . $schema . '/' . $name;
+        if (!is_readable($path)) {
+            throw new RuntimeException("Esquema XSD indisponível ($contexto). Confira os arquivos do plugin.");
+        }
+        $modoAnterior = libxml_use_internal_errors(true);
+        $inicio = count(libxml_get_errors());
+        try {
+            if (!@$doc->schemaValidate($path)) {
+                $erros = array_slice(libxml_get_errors(), $inicio);
+                throw new RuntimeException(self::erroXsd($contexto, $erros));
+            }
+        } finally {
+            // O buffer é compartilhado com o WordPress. Preserve erros que já estavam nele.
+            if ($inicio === 0) {
+                libxml_clear_errors();
+            }
+            libxml_use_internal_errors($modoAnterior);
         }
         $xml = $doc->saveXML($doc->documentElement);
         if (!is_string($xml)) {
             throw new RuntimeException('Não foi possível gerar o XML fiscal.');
         }
         return '<?xml version="1.0" encoding="UTF-8"?>' . $xml;
+    }
+
+    private static function erroXsd(string $contexto, array $erros): string
+    {
+        foreach ($erros as $erro) {
+            // A mensagem bruta do libxml pode conter dados do tomador ou material do certificado.
+            if (preg_match("/^Element '\\{([^}]+)\\}([A-Za-z_][A-Za-z0-9_.-]*)'/", $erro->message, $campo)
+                && in_array($campo[1], [self::NS, self::DSIG], true)) {
+                $orientacao = $erro->code === 1871 ? 'Confira a ordem e os campos obrigatórios do grupo.' : 'Confira o formato e os limites do campo.';
+                return "Falha na validação local do XML ($contexto). Campo {$campo[2]} (libxml {$erro->code}). $orientacao";
+            }
+        }
+        $codigo = $erros ? ' (libxml ' . $erros[0]->code . ')' : '';
+        return "Não foi possível concluir a validação local do XML ($contexto)$codigo. Confira os arquivos XSD do plugin.";
     }
 
     public function enviar(string $xml): array

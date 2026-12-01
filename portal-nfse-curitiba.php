@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Portal NFS-e Curitiba
  * Description: Importação de movimentos fiscais, emissão nacional de NFS-e e integração REST com ERP.
- * Version: 1.1.0
+ * Version: 1.1.1
  * Requires at least: 6.2
  * Requires PHP: 8.1
  * Update URI: https://github.com/paulommaeda/nfse
@@ -14,7 +14,7 @@ namespace PortalNFSe;
 
 defined('ABSPATH') || exit;
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const MUNICIPIO = '4106902';
 const CAPABILITY = 'manage_options';
 

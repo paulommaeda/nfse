@@ -16,7 +16,7 @@ if not header or not constant or header[1] != constant[1]:
     raise SystemExit('A versão do cabeçalho e a constante VERSION devem ser iguais.')
 version = header[1]
 
-files = [MAIN, ROOT / 'LEIA-ME.md', ROOT / 'API-ERP.md']
+files = [MAIN, ROOT / 'LEIA-ME.md', ROOT / 'API-ERP.md', ROOT / 'MANUTENCAO.md', ROOT / 'AGENTS.md']
 for dirname in ('assets', 'includes', 'schemas'):
     files.extend(item for item in (ROOT / dirname).rglob('*') if item.is_file())
 

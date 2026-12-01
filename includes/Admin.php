@@ -282,6 +282,9 @@ final class Admin
                 </dl>
                 <?php if ($row['mensagem']): ?><p class="nfse-feedback"><?php echo esc_html($row['mensagem']); ?></p><?php endif; ?>
                 <div class="nfse-actions">
+                    <?php if (in_array($row['estado'], ['revisao', 'rejeitado'], true)): ?>
+                        <?php self::form('validar_xml', $id); ?><button class="button">Validar XML sem emitir</button></form>
+                    <?php endif; ?>
                     <?php if ($canEmit && in_array($row['estado'], ['revisao', 'rejeitado', 'verificar'], true)): ?>
                         <?php self::form($row['estado'] === 'verificar' ? 'reenviar' : 'emitir', $id, false, $env); ?>
                             <button class="button button-primary"><?php echo $row['estado'] === 'verificar' ? 'Reconsultar e reenviar mesma DPS' : 'Emitir NFS-e'; ?></button>
@@ -399,6 +402,11 @@ final class Admin
         $row = self::registro($id);
         if (in_array($op, ['emitir', 'reenviar', 'cancelar'], true) && self::param('ambiente') !== $row['ambiente']) {
             throw new RuntimeException('Confirme o ambiente do movimento e tente novamente.');
+        }
+        if ($op === 'validar_xml') {
+            Emissao::validarXml($row);
+            $ambiente = $row['ambiente'] === 'producao' ? 'produção' : 'homologação';
+            return ['texto' => "O XML dos dados salvos passou na validação local de $ambiente."];
         }
         if ($op === 'editar') {
             if ((string) self::param('revisao') !== (string) $row['revisao']) {

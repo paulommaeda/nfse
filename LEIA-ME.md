@@ -1,4 +1,4 @@
-# Portal NFS-e Curitiba 1.1.0
+# Portal NFS-e Curitiba 1.1.1
 
 Plugin independente para receber movimentos de serviços prestados em Curitiba, conferi-los e emitir NFS-e pelo Emissor Nacional. Cada instalação cadastra um CNPJ. As filas de homologação e produção mantêm referências e documentos separados.
 
@@ -33,6 +33,14 @@ Use a primeira aba **Movimentos** no XLSX. A primeira linha preenchida contém o
 Use uma referência estável para a mesma operação fiscal, como `ERP-RECEBIMENTO-1532`. Se o movimento puder chegar pelo ERP e pela planilha, mantenha a mesma referência nos dois canais. Uma repetição com os mesmos dados retorna o registro existente. Uma referência repetida com dados diferentes resulta em conflito. Para corrigir a fila, edite o movimento existente em **Movimentos** enquanto estiver em revisão ou rejeitado. Documentos e códigos devem estar em formato texto na planilha para preservar zeros à esquerda. Não envie planilhas que já tenham sido emitidas por outro sistema como se fossem movimentos novos.
 
 Para mensalidades com responsável e aluno distintos, informe o responsável em `tomador_documento` e `tomador_nome`. Informe o CPF e o nome do aluno em `destinatario_documento` e `destinatario_nome`. Endereço, telefone e e-mail podem ser informados com o prefixo `destinatario_`. Se informar endereço, preencha município IBGE, CEP, logradouro, número e bairro. Quando o próprio tomador for o destinatário, deixe as colunas de destinatário em branco. O leiaute de produção anterior à implantação da NT 009 exige o grupo IBS/CBS para identificar o destinatário separado.
+
+### Conferir um movimento que falhou na validação do XML
+
+1. Abra **Portal NFS-e → Movimentos** e selecione o movimento original, em revisão ou rejeitado. A versão 1.1.1 corrige a posição do **Código NBS** na DPS de produção do leiaute de fevereiro de 2026. Preserve o código fiscal do serviço.
+2. Se editou algum campo, clique em **Salvar dados do movimento**. Depois clique em **Validar XML sem emitir**. O plugin assina uma DPS temporária com o A1 cadastrado e verifica o XSD do ambiente indicado no movimento. O aviso no topo mostra o resultado deste teste. A mensagem junto ao estado registra a tentativa de emissão anterior.
+3. Se a validação apontar um campo, confira o nome XML e o código libxml na seção de diagnóstico do guia técnico. Se o XML passar e você quiser efetivamente emitir a nota, use **Emitir NFS-e** no mesmo movimento. A identificação da DPS já atribuída será reutilizada.
+
+O histórico do incidente, os campos por leiaute, os testes e as instruções para manutenção estão em [MANUTENCAO.md](MANUTENCAO.md).
 
 Em caso de resposta inconclusiva, abra o movimento e escolha **Consultar SEFIN**. O portal consulta o identificador da DPS e confere o XML retornado. Se for necessário reenviar, **Reconsultar e reenviar mesma DPS** preserva a identificação fiscal. Se a nota localizada for de outro movimento, confira a numeração e o documento no Emissor Nacional.
 
