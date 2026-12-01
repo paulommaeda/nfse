@@ -27,6 +27,10 @@ final class Sefin
     {
         $agora = Config::agora();
         $novo = $this->ambiente === 'homologacao' || $agora->format('Y-m-d') >= '2026-12-07';
+        $destinatarioSeparado = $movimento['destinatario_documento'] !== '';
+        if (!$novo && $destinatarioSeparado && $movimento['ibscbs_operacao'] === '') {
+            throw new RuntimeException('Para identificar um destinatário separado neste leiaute, preencha os quatro campos de IBS/CBS no movimento.');
+        }
         $xml = $this->documento('DPS');
         $inf = self::el($xml->documentElement, 'infDPS');
         $inf->setAttribute('Id', $row['dps_id']);
@@ -41,20 +45,12 @@ final class Sefin
             'opSimpNac' => $emissor['simples'], 'regApTribSN' => $emissor['apuracao'], 'regEspTrib' => $emissor['especial'],
         ]);
 
-        $toma = self::el($inf, 'toma');
-        self::campos($toma, [
-            strlen($movimento['tomador_documento']) === 11 ? 'CPF' : 'CNPJ' => $movimento['tomador_documento'],
-            'xNome' => $movimento['tomador_nome'],
-        ]);
-        if ($movimento['tomador_cep'] !== '') {
-            $end = self::el($toma, 'end');
-            self::campos(self::el($end, 'endNac'), ['cMun' => $movimento['tomador_municipio'], 'CEP' => $movimento['tomador_cep']]);
-            self::campos($end, ['xLgr' => $movimento['tomador_logradouro'], 'nro' => $movimento['tomador_numero'],
-                'xCpl' => $movimento['tomador_complemento'], 'xBairro' => $movimento['tomador_bairro']]);
-        }
-        self::campos($toma, ['email' => $movimento['tomador_email']]);
+        self::pessoa($inf, 'toma', $movimento, 'tomador');
         if ($novo) {
-            self::el($inf, 'indDest', '0');
+            self::el($inf, 'indDest', $destinatarioSeparado ? '1' : '0');
+            if ($destinatarioSeparado) {
+                self::pessoa($inf, 'dest', $movimento, 'destinatario');
+            }
         }
 
         $serv = self::el($inf, 'serv');
@@ -69,6 +65,20 @@ final class Sefin
         }
         $this->assinar($inf);
         return $this->validar($xml, $novo ? '20261124' : '20260209', 'DPS_v1.01.xsd');
+    }
+
+    private static function pessoa(DOMElement $parent, string $tag, array $movimento, string $prefixo): void
+    {
+        $pessoa = self::el($parent, $tag);
+        $doc = $movimento[$prefixo . '_documento'];
+        self::campos($pessoa, [strlen($doc) === 11 ? 'CPF' : 'CNPJ' => $doc, 'xNome' => $movimento[$prefixo . '_nome']]);
+        if ($movimento[$prefixo . '_cep'] !== '') {
+            $end = self::el($pessoa, 'end');
+            self::campos(self::el($end, 'endNac'), ['cMun' => $movimento[$prefixo . '_municipio'], 'CEP' => $movimento[$prefixo . '_cep']]);
+            self::campos($end, ['xLgr' => $movimento[$prefixo . '_logradouro'], 'nro' => $movimento[$prefixo . '_numero'],
+                'xCpl' => $movimento[$prefixo . '_complemento'], 'xBairro' => $movimento[$prefixo . '_bairro']]);
+        }
+        self::campos($pessoa, ['fone' => $movimento[$prefixo . '_telefone'] ?? '', 'email' => $movimento[$prefixo . '_email']]);
     }
 
     private static function tributos(DOMElement $inf, array $move, array $emissor): void
@@ -106,8 +116,15 @@ final class Sefin
         $group = self::el($inf, 'IBSCBS');
         self::campos($group, [
             'finNFSe' => $novo ? '' : '0', 'indFinal' => $move['ibscbs_consumo_pessoal'],
-            'cIndOp' => $move['ibscbs_operacao'], 'indDest' => $novo ? '' : '0',
+            'cIndOp' => $move['ibscbs_operacao'],
         ]);
+        if (!$novo) {
+            $destinatarioSeparado = $move['destinatario_documento'] !== '';
+            self::el($group, 'indDest', $destinatarioSeparado ? '1' : '0');
+            if ($destinatarioSeparado) {
+                self::pessoa($group, 'dest', $move, 'destinatario');
+            }
+        }
         $trib = self::el(self::el($group, 'valores'), 'trib');
         if (!$novo) {
             $trib = self::el($trib, 'gIBSCBS');

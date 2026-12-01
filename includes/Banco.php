@@ -184,7 +184,7 @@ final class Banco
 
     public static function dados(array $row): array
     {
-        return json_decode($row['dados'], true, 16, JSON_THROW_ON_ERROR);
+        return json_decode($row['dados'], true, 16, JSON_THROW_ON_ERROR) + array_fill_keys(array_keys(Movimento::CAMPOS_DESTINATARIO), '');
     }
 
     public static function agora(): string
@@ -200,6 +200,11 @@ final class Banco
     private static function hash(array $data): string
     {
         $data['referencia'] = strtolower($data['referencia']);
+        foreach (Movimento::CAMPOS_DESTINATARIO as $key => $label) {
+            if (($data[$key] ?? '') === '') {
+                unset($data[$key]);
+            }
+        }
         return hash('sha256', self::json($data));
     }
 }

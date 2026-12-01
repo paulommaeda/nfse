@@ -1,4 +1,4 @@
-# Portal NFS-e Curitiba 1.0.2
+# Portal NFS-e Curitiba 1.0.3
 
 Plugin independente para receber movimentos de serviços prestados em Curitiba, conferi-los e emitir NFS-e pelo Emissor Nacional. Cada instalação cadastra um CNPJ. As filas de homologação e produção mantêm referências e documentos separados.
 
@@ -23,6 +23,8 @@ Use a primeira aba **Movimentos** no XLSX. A primeira linha preenchida contém o
 
 Use uma referência estável para a mesma operação fiscal, como `ERP-RECEBIMENTO-1532`. Se o movimento puder chegar pelo ERP e pela planilha, mantenha a mesma referência nos dois canais. Uma repetição com os mesmos dados retorna o registro existente. Uma referência repetida com dados diferentes resulta em conflito. Para corrigir a fila, edite o movimento existente em **Movimentos** enquanto estiver em revisão ou rejeitado. Documentos e códigos devem estar em formato texto na planilha para preservar zeros à esquerda. Não envie planilhas que já tenham sido emitidas por outro sistema como se fossem movimentos novos.
 
+Para mensalidades com responsável e aluno distintos, informe o responsável em `tomador_documento` e `tomador_nome`. Informe o CPF e o nome do aluno em `destinatario_documento` e `destinatario_nome`. Endereço, telefone e e-mail podem ser informados com o prefixo `destinatario_`. Se informar endereço, preencha município IBGE, CEP, logradouro, número e bairro. Quando o próprio tomador for o destinatário, deixe as colunas de destinatário em branco. O leiaute de produção anterior à implantação da NT 009 exige o grupo IBS/CBS para identificar o destinatário separado.
+
 Em caso de resposta inconclusiva, abra o movimento e escolha **Consultar SEFIN**. O portal consulta o identificador da DPS e confere o XML retornado. Se for necessário reenviar, **Reconsultar e reenviar mesma DPS** preserva a identificação fiscal. Se a nota localizada for de outro movimento, confira a numeração e o documento no Emissor Nacional.
 
 Na emissão de ME/EPP, preencha **Total aproximado do Simples (%)** para a competência do movimento. Se os totais foram apurados por esfera, preencha juntos os três campos de total aproximado federal, estadual e municipal. Movimentos rejeitados podem ser corrigidos na fila e enviados novamente com a mesma DPS.
@@ -31,6 +33,6 @@ Após a autorização, baixe o XML da NFS-e pelo painel. A consulta oficial de p
 
 ## Escopo fiscal
 
-O plugin prepara DPS do prestador com município de prestação em Curitiba, tomador identificado no Brasil e destinatário igual ao tomador. Dá suporte à tributação do ISS, imunidade e não incidência, retenção pelo tomador, grupos opcionais de totais de tributos e classificação básica de IBS/CBS. Operações que exigem deduções, construção civil, intermediário, comércio exterior, benefícios específicos ou outros grupos fiscais devem ser tratadas pelo Emissor Nacional ou por uma integração que cubra o cenário. O plugin leva os parâmetros preenchidos à SEFIN, que valida as regras fiscais do contribuinte e da competência.
+O plugin prepara DPS do prestador com município de prestação em Curitiba, tomador identificado no Brasil e opção de identificar um destinatário distinto. Dá suporte à tributação do ISS, imunidade e não incidência, retenção pelo tomador, grupos de totais de tributos e classificação básica de IBS/CBS. Operações que exigem deduções, construção civil, intermediário, comércio exterior, benefícios específicos ou outros grupos fiscais devem ser tratadas pelo Emissor Nacional ou por uma integração que cubra o cenário. O plugin leva os parâmetros preenchidos à SEFIN, que valida as regras fiscais do contribuinte e da competência.
 
 O leiaute nacional é selecionado pelo ambiente e pela data de emissão. O pacote `20261124` atende à homologação e à entrada em produção prevista para 07/12/2026. Revise as notas técnicas antes de operar com cronogramas posteriores. Os XSDs inclusos usam como referência o [Portal Nacional da NFS-e](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica) e a cópia versionada em [nfse-nacional/nfse-php](https://github.com/nfse-nacional/nfse-php/tree/03781dd3d1f1314f41f5a36bc43bb8d4093e9d7e/references/schemas). Na cópia local de 09/02/2026, a expressão da série foi adaptada à sintaxe XSD. Consulte também o [cronograma da Nota Técnica 009](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/atualizacoes-e-implantacoes/cronograma-das-releases-da-nota-tecnica-009).

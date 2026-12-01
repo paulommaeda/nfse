@@ -263,6 +263,10 @@ final class Admin
                 <dl class="nfse-summary">
                     <div><dt>Tomador</dt><dd><?php echo esc_html($move['tomador_nome']); ?></dd></div>
                     <div><dt>CPF/CNPJ</dt><dd><?php echo esc_html($move['tomador_documento']); ?></dd></div>
+                    <?php if ($move['destinatario_documento'] !== ''): ?>
+                        <div><dt>Destinatário</dt><dd><?php echo esc_html($move['destinatario_nome']); ?></dd></div>
+                        <div><dt>CPF/CNPJ do destinatário</dt><dd><?php echo esc_html($move['destinatario_documento']); ?></dd></div>
+                    <?php endif; ?>
                     <div><dt>Competência</dt><dd><?php echo esc_html(self::dataExibida($row['competencia'])); ?></dd></div>
                     <div><dt>Valor</dt><dd><?php echo esc_html(self::valorExibido($row['valor'])); ?></dd></div>
                     <div><dt>Ambiente</dt><dd><?php self::ambienteBadge($env); ?></dd></div>
@@ -311,7 +315,6 @@ final class Admin
     private static function dadosMovimento(array $row, array $move): void
     {
         $editable = in_array($row['estado'], ['revisao', 'rejeitado'], true);
-        $limits = ['tomador_logradouro' => 255, 'tomador_numero' => 60, 'tomador_bairro' => 60, 'tomador_complemento' => 156, 'tomador_email' => 80];
         ?>
         <section class="nfse-card"><details <?php echo $editable ? 'open' : ''; ?>>
             <summary><?php echo $editable ? 'Conferir e editar dados fiscais' : 'Dados fiscais do movimento'; ?></summary>
@@ -323,10 +326,13 @@ final class Admin
             <?php endif; ?>
             <div class="nfse-fields">
                 <?php foreach (Movimento::CAMPOS as $key => $label): if ($key === 'referencia') { continue; } ?>
+                    <?php if ($key === 'destinatario_documento'): ?>
+                        <div class="nfse-wide"><h3>Destinatário do serviço</h3><p class="description">Para identificar o aluno, informe seu CPF e nome. Preencha os demais campos conforme o cadastro.</p></div>
+                    <?php endif; ?>
                     <?php if ($key === 'descricao'): ?>
                         <label class="nfse-field nfse-wide"><?php echo esc_html($label); ?><textarea name="mov[descricao]" rows="3" maxlength="2000" required <?php echo !$editable ? 'readonly' : ''; ?>><?php echo esc_textarea($move[$key]); ?></textarea></label>
                     <?php else:
-                        self::campo('mov[' . $key . ']', $label, $move[$key], in_array($key, Movimento::OBRIGATORIOS, true), $limits[$key] ?? 150, 'text', !$editable);
+                        self::campo('mov[' . $key . ']', $label, $move[$key], in_array($key, Movimento::OBRIGATORIOS, true), Movimento::LIMITES[$key] ?? 150, 'text', !$editable);
                     endif; ?>
                 <?php endforeach; ?>
             </div>

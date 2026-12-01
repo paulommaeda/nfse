@@ -9,6 +9,19 @@ defined('ABSPATH') || exit;
 final class Movimento
 {
     public const OBRIGATORIOS = ['referencia', 'competencia', 'tomador_documento', 'tomador_nome', 'valor', 'descricao', 'codigo_servico'];
+    public const CAMPOS_DESTINATARIO = [
+        'destinatario_documento' => 'CPF/CNPJ do destinatário', 'destinatario_nome' => 'Nome do destinatário',
+        'destinatario_municipio' => 'Código IBGE do endereço do destinatário', 'destinatario_cep' => 'CEP do destinatário',
+        'destinatario_logradouro' => 'Logradouro do destinatário', 'destinatario_numero' => 'Número do endereço do destinatário',
+        'destinatario_bairro' => 'Bairro do destinatário', 'destinatario_complemento' => 'Complemento do destinatário',
+        'destinatario_telefone' => 'Telefone do destinatário (com DDD)', 'destinatario_email' => 'E-mail do destinatário',
+    ];
+    public const LIMITES = [
+        'descricao' => 2000, 'tomador_logradouro' => 255, 'tomador_numero' => 60, 'tomador_bairro' => 60,
+        'tomador_complemento' => 156, 'tomador_email' => 80, 'destinatario_logradouro' => 255,
+        'destinatario_numero' => 60, 'destinatario_bairro' => 60, 'destinatario_complemento' => 156,
+        'destinatario_email' => 80,
+    ];
     public const CAMPOS = [
         'referencia' => 'Referência externa', 'competencia' => 'Data de competência',
         'tomador_documento' => 'CPF/CNPJ do tomador', 'tomador_nome' => 'Nome do tomador',
@@ -24,7 +37,7 @@ final class Movimento
         'tributos_municipais' => 'Total aproximado municipal (%)', 'ibscbs_operacao' => 'Indicador da operação IBS/CBS',
         'ibscbs_cst' => 'CST de IBS/CBS', 'ibscbs_classificacao' => 'Classificação tributária IBS/CBS',
         'ibscbs_consumo_pessoal' => 'Uso ou consumo pessoal IBS/CBS (0 não, 1 sim)',
-    ];
+    ] + self::CAMPOS_DESTINATARIO;
 
     public static function validar(array $data): array
     {
@@ -32,10 +45,8 @@ final class Movimento
             throw new RuntimeException('Campo desconhecido no movimento. Confira o modelo ou o contrato da API.');
         }
         $out = [];
-        $limits = ['descricao' => 2000, 'tomador_logradouro' => 255, 'tomador_numero' => 60, 'tomador_bairro' => 60,
-            'tomador_complemento' => 156, 'tomador_email' => 80];
         foreach (self::CAMPOS as $campo => $label) {
-            $out[$campo] = self::texto($data[$campo] ?? '', $limits[$campo] ?? 150, $label, in_array($campo, self::OBRIGATORIOS, true));
+            $out[$campo] = self::texto($data[$campo] ?? '', self::LIMITES[$campo] ?? 150, $label, in_array($campo, self::OBRIGATORIOS, true));
         }
         $out['referencia'] = self::opcao($out['referencia'], '/^[a-z0-9][a-z0-9._:\-]{0,99}$/iD', 'Referência externa');
         $out['competencia'] = self::data($out['competencia']);
@@ -50,7 +61,8 @@ final class Movimento
         if ($out['tomador_email'] !== '' && !is_email($out['tomador_email'])) {
             throw new RuntimeException('E-mail do tomador inválido.');
         }
-        self::validarEndereco($out);
+        self::validarEndereco($out, 'tomador');
+        self::validarDestinatario($out);
         $out['iss_tributacao'] = self::opcao($out['iss_tributacao'] ?: '1', '/^[124]$/D', 'Tributação ISS');
         $out['iss_retencao'] = self::opcao($out['iss_retencao'] ?: '1', '/^[12]$/D', 'Retenção ISS');
         $out['iss_imunidade'] = self::opcao($out['iss_imunidade'], '/^[0-5]$/D', 'Tipo de imunidade do ISS', $out['iss_tributacao'] === '2');
@@ -84,20 +96,42 @@ final class Movimento
         return $out;
     }
 
-    private static function validarEndereco(array &$data): void
+    private static function validarDestinatario(array &$data): void
     {
-        $campos = ['tomador_municipio', 'tomador_cep', 'tomador_logradouro', 'tomador_numero', 'tomador_bairro'];
-        $endereco = array_filter(array_intersect_key($data, array_flip(array_merge($campos, ['tomador_complemento']))), 'strlen');
+        if (!array_filter(array_intersect_key($data, self::CAMPOS_DESTINATARIO), 'strlen')) {
+            return;
+        }
+        if ($data['destinatario_documento'] === '' || $data['destinatario_nome'] === '') {
+            throw new RuntimeException('Preencha o CPF/CNPJ e o nome do destinatário.');
+        }
+        $data['destinatario_documento'] = self::documento($data['destinatario_documento']);
+        if ($data['destinatario_documento'] === $data['tomador_documento']) {
+            throw new RuntimeException('Identifique o destinatário pelo seu próprio CPF/CNPJ. Quando for o mesmo tomador, deixe os campos do destinatário em branco.');
+        }
+        if ($data['destinatario_email'] !== '' && !is_email($data['destinatario_email'])) {
+            throw new RuntimeException('E-mail do destinatário inválido.');
+        }
+        $phone = str_replace([' ', '(', ')', '+', '-', '.'], '', $data['destinatario_telefone']);
+        $data['destinatario_telefone'] = self::opcao($phone, '/^[0-9]{6,20}$/D', 'Telefone do destinatário', $data['destinatario_telefone'] !== '');
+        self::validarEndereco($data, 'destinatario');
+    }
+
+    private static function validarEndereco(array &$data, string $prefixo): void
+    {
+        $campos = array_map(static fn($campo) => $prefixo . '_' . $campo, ['municipio', 'cep', 'logradouro', 'numero', 'bairro']);
+        $endereco = array_filter(array_intersect_key($data, array_flip(array_merge($campos, [$prefixo . '_complemento']))), 'strlen');
         if (!$endereco) {
             return;
         }
         foreach ($campos as $field) {
             if ($data[$field] === '') {
-                throw new RuntimeException('Complete o endereço do tomador. Falta ' . self::CAMPOS[$field] . '.');
+                throw new RuntimeException('Complete o endereço. Falta ' . self::CAMPOS[$field] . '.');
             }
         }
-        $data['tomador_municipio'] = self::opcao($data['tomador_municipio'], '/^[1-9][0-9]{6}$/D', 'Código IBGE do endereço');
-        $data['tomador_cep'] = self::opcao(str_replace('-', '', $data['tomador_cep']), '/^[0-9]{8}$/D', 'CEP (8 dígitos)');
+        $municipio = $prefixo . '_municipio';
+        $cep = $prefixo . '_cep';
+        $data[$municipio] = self::opcao($data[$municipio], '/^[1-9][0-9]{6}$/D', self::CAMPOS[$municipio] . ' (7 dígitos)');
+        $data[$cep] = self::opcao(str_replace('-', '', $data[$cep]), '/^[0-9]{8}$/D', self::CAMPOS[$cep] . ' (8 dígitos)');
     }
 
     public static function texto(mixed $value, int $max, string $label, bool $required = true): string

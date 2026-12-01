@@ -57,6 +57,9 @@ X-NFSE-Token: SUA_CHAVE
 | `tributos_simples` | Percentual total aproximado para ME/EPP optante. A emissão de ME/EPP exige este campo ou os três percentuais por esfera. |
 | `tributos_federais`, `tributos_estaduais`, `tributos_municipais` | Percentuais aproximados por esfera. Envie os três juntos quando esta for a forma utilizada. |
 | `ibscbs_operacao`, `ibscbs_cst`, `ibscbs_classificacao`, `ibscbs_consumo_pessoal` | Grupo opcional. Forneça os quatro campos quando aplicável, respectivamente `cIndOp` (seis dígitos), `CST` (três), `cClassTrib` (seis), e `0` ou `1` para uso ou consumo pessoal. |
+| `destinatario_documento`, `destinatario_nome` | Preencha os dois quando o destinatário do serviço for uma pessoa distinta do tomador. Para mensalidades, use o CPF e o nome do aluno. No leiaute de produção anterior à NT 009, um destinatário distinto exige o grupo IBS/CBS. |
+| `destinatario_municipio`, `destinatario_cep`, `destinatario_logradouro`, `destinatario_numero`, `destinatario_bairro`, `destinatario_complemento` | Endereço do destinatário. Ao informar endereço, preencha os cinco primeiros campos. Use o IBGE de sete dígitos e o CEP de oito. |
+| `destinatario_telefone`, `destinatario_email` | Contato opcional do destinatário. Telefone com DDD e e-mail válido. |
 
 ### Resultado e reenvio
 

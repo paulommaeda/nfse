@@ -125,6 +125,11 @@ final class Emissao
             $dps . '/n:serv/n:cServ/n:cTribNac' => $move['codigo_servico'],
             $dps . '/n:serv/n:cServ/n:xDescServ' => Sefin::textoXml($move['descricao']),
         ];
+        if ($move['destinatario_documento'] !== '') {
+            $tipoDoc = strlen($move['destinatario_documento']) === 11 ? 'CPF' : 'CNPJ';
+            $compare[$dps . '/n:indDest | ' . $dps . '/n:IBSCBS/n:indDest'] = '1';
+            $compare[$dps . '/n:dest/n:' . $tipoDoc . ' | ' . $dps . '/n:IBSCBS/n:dest/n:' . $tipoDoc] = $move['destinatario_documento'];
+        }
         foreach ($compare as $query => $expected) {
             if ($xp->evaluate('string(' . $query . ')') !== $expected) {
                 throw new RuntimeException('A nota localizada contém dados diferentes do movimento. Confira a DPS no Emissor Nacional antes de continuar.');
