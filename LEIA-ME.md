@@ -1,4 +1,4 @@
-# Portal NFS-e Curitiba 1.0.3
+# Portal NFS-e Curitiba 1.1.0
 
 Plugin independente para receber movimentos de serviços prestados em Curitiba, conferi-los e emitir NFS-e pelo Emissor Nacional. Cada instalação cadastra um CNPJ. As filas de homologação e produção mantêm referências e documentos separados.
 
@@ -16,6 +16,15 @@ Requisitos do servidor: WordPress 6.2+, PHP 8.1+ em 64 bits, HTTPS e extensões 
 ## Atualização do plugin
 
 O WordPress verifica as versões no repositório público [paulommaeda/nfse](https://github.com/paulommaeda/nfse). Em **Plugins → Plugins instalados → Portal NFS-e Curitiba**, use **Ativar atualizações automáticas** para permitir que o WordPress instale as próximas versões. O botão de verificar em **Painel → Atualizações** permite consultar atualizações disponíveis. O site precisa alcançar `raw.githubusercontent.com` por HTTPS.
+
+## Portal da Contabilidade
+
+1. Em **Usuários → Adicionar novo**, crie uma conta individual para cada pessoa do escritório e selecione o perfil **Contabilidade NFS-e**. Para revogar a consulta, altere o perfil ou remova a conta.
+2. Em **Portal NFS-e**, abra **Portal da Contabilidade** e compartilhe o endereço. Com links permanentes, o caminho é `/contabilidade-nfse/`. Mesmo com o ambiente de emissão em homologação, o portal consulta somente as notas autorizadas em produção do CNPJ configurado neste site.
+3. A contabilidade entra pelo formulário do portal e filtra por **Competência**, **Data de emissão** ou **Data de cancelamento**. As datas de emissão e cancelamento correspondem ao registro da confirmação pelo plugin, no horário de Brasília. O CSV e o ZIP usam os filtros selecionados. O filtro por data de cancelamento permite localizar eventos registrados após a competência original.
+4. O ZIP reúne os XMLs de autorização e os eventos disponíveis. Para baixar o PDF, use **DANFSe** na linha da nota. O link abre a consulta oficial. O ZIP requer a extensão Zip do PHP. Ao abrir o relatório no Excel, importe a chave de acesso e os demais identificadores como texto para preservar todos os dígitos.
+
+O perfil dá acesso à consulta e aos arquivos das notas deste plugin. A emissão, o cancelamento, o certificado e a chave do ERP são gerenciados pelo perfil administrativo. Se o site usa cache de página ou CDN, exclua a rota do portal e a URL alternativa com o parâmetro `portal_nfse_contabilidade` do cache.
 
 ## Planilhas e revisão
 

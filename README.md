@@ -2,11 +2,13 @@
 
 Plugin WordPress independente para importar movimentos em XLSX ou CSV, emitir NFS-e pelo Emissor Nacional e integrar a fila fiscal com um ERP.
 
-- [Baixar plugin 1.0.3](https://raw.githubusercontent.com/paulommaeda/nfse/main/dist/portal-nfse-curitiba-1.0.3.zip)
+- [Baixar plugin 1.1.0](https://raw.githubusercontent.com/paulommaeda/nfse/main/dist/portal-nfse-curitiba-1.1.0.zip)
 - [Instalação, homologação e escopo](LEIA-ME.md)
 - [Contrato da API do ERP](API-ERP.md)
 
 Instale o ZIP em **Plugins → Adicionar plugin → Enviar plugin**. Após ativar, cadastre o emissor e o certificado A1 no menu **Portal NFS-e**. O ambiente inicial é a homologação.
+
+Para liberar a consulta das notas pelo frontend, crie uma conta individual com o perfil **Contabilidade NFS-e** e compartilhe o endereço exibido no botão **Portal da Contabilidade**. O portal oferece XMLs, eventos de cancelamento, relatório CSV e acesso ao DANFSe no Portal Nacional.
 
 O WordPress consulta `update.json` do repositório. Para instalar próximas versões sem intervenção manual, clique em **Ativar atualizações automáticas** na linha do plugin.
 

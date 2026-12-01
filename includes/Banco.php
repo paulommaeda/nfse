@@ -182,6 +182,89 @@ final class Banco
         return ['items' => $items ?: [], 'total' => $total, 'page' => $page, 'pages' => $pages, 'counts' => $counts ?: []];
     }
 
+    private const COLUNAS_CONTABILIDADE = 'id, referencia, estado, competencia, valor, dados, chave, numero_nfse, emitido_em, cancelado_em';
+
+    public static function resumoContabilidade(string $cnpj, array $filtros): array
+    {
+        global $wpdb;
+        [$where, $args] = self::filtroContabilidade($cnpj, $filtros);
+        return $wpdb->get_row($wpdb->prepare(
+            'SELECT COUNT(*) AS total, COUNT(CASE WHEN estado = \'cancelado\' THEN 1 END) AS canceladas, '
+            . 'COALESCE(SUM(CASE WHEN estado <> \'cancelado\' THEN valor ELSE 0 END), 0) AS valor_vigente FROM '
+            . self::tabela() . $where, $args
+        ), ARRAY_A) ?? ['total' => 0, 'canceladas' => 0, 'valor_vigente' => '0.00'];
+    }
+
+    public static function notasContabilidade(string $cnpj, array $filtros, int $offset, int $limite): array
+    {
+        global $wpdb;
+        [$where, $args] = self::filtroContabilidade($cnpj, $filtros);
+        return $wpdb->get_results($wpdb->prepare(
+            'SELECT ' . self::COLUNAS_CONTABILIDADE . ', (xml_nfse IS NOT NULL AND xml_nfse <> \'\') AS tem_xml, '
+            . '(xml_evento IS NOT NULL AND xml_evento <> \'\') AS tem_evento FROM ' . self::tabela()
+            . $where . ' ORDER BY id DESC LIMIT %d OFFSET %d', array_merge($args, [$limite, $offset])
+        ), ARRAY_A) ?: [];
+    }
+
+    public static function exportarContabilidade(string $cnpj, array $filtros, bool $xml): \Generator
+    {
+        global $wpdb;
+        [$where, $args] = self::filtroContabilidade($cnpj, $filtros);
+        $colunas = $xml ? 'id, chave, xml_nfse, xml_evento' : self::COLUNAS_CONTABILIDADE;
+        $ultimoId = 0;
+        do {
+            $lote = $wpdb->get_results($wpdb->prepare(
+                "SELECT $colunas FROM " . self::tabela() . $where . ' AND id > %d ORDER BY id LIMIT 50',
+                array_merge($args, [$ultimoId])
+            ), ARRAY_A);
+            if (!is_array($lote)) {
+                throw new RuntimeException('Não foi possível consultar as notas para a exportação.');
+            }
+            foreach ($lote as $row) {
+                $ultimoId = (int) $row['id'];
+                yield $row;
+            }
+        } while (count($lote) === 50);
+    }
+
+    public static function xmlContabilidade(string $cnpj, int $id): ?array
+    {
+        global $wpdb;
+        return $wpdb->get_row($wpdb->prepare(
+            'SELECT chave, xml_nfse, xml_evento FROM ' . self::tabela() . self::escopoContabilidade() . ' AND id = %d',
+            $cnpj, $id
+        ), ARRAY_A);
+    }
+
+    private static function escopoContabilidade(): string
+    {
+        return " WHERE ambiente = 'producao' AND cnpj = %s AND chave <> '' AND emitido_em IS NOT NULL"
+            . " AND estado IN ('emitido', 'cancelado', 'cancelando', 'verificar_cancelamento')";
+    }
+
+    private static function filtroContabilidade(string $cnpj, array $filtros): array
+    {
+        global $wpdb;
+        $coluna = match ($filtros['data']) {
+            'emissao' => 'emitido_em',
+            'cancelamento' => 'cancelado_em',
+            default => 'competencia',
+        };
+        $where = self::escopoContabilidade() . " AND $coluna >= %s AND $coluna < %s";
+        $args = [$cnpj, $filtros['inicio'], $filtros['fim']];
+        if ($filtros['situacao'] === 'vigentes') {
+            $where .= " AND estado <> 'cancelado'";
+        } elseif ($filtros['situacao'] === 'canceladas') {
+            $where .= " AND estado = 'cancelado'";
+        }
+        if ($filtros['busca'] !== '') {
+            $term = '%' . $wpdb->esc_like($filtros['busca']) . '%';
+            $where .= ' AND (referencia LIKE %s OR numero_nfse LIKE %s OR chave LIKE %s)';
+            array_push($args, $term, $term, $term);
+        }
+        return [$where, $args];
+    }
+
     public static function dados(array $row): array
     {
         return json_decode($row['dados'], true, 16, JSON_THROW_ON_ERROR) + array_fill_keys(array_keys(Movimento::CAMPOS_DESTINATARIO), '');

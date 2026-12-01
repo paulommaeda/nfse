@@ -1,0 +1,98 @@
+:root {
+    color-scheme: light;
+    --fundo: #f3f5f4;
+    --texto: #172725;
+    --suave: #516361;
+    --borda: #d6e0dd;
+    --acao: #11584e;
+    --papel: #fff;
+    font: 16px/1.45 system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); }
+a { color: var(--acao); text-underline-offset: .16em; }
+h1, h2, p, dl { margin: 0; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
+summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid #257baf; outline-offset: 3px; }
+
+.nfse-contabilidade { max-width: 86rem; margin: auto; padding: clamp(1rem, 4vw, 3.25rem); }
+.nfse-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.6rem; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.15; letter-spacing: -.04em; margin: .3rem 0 .6rem; }
+h2 { font-size: 1.18rem; margin-bottom: .7rem; }
+.nfse-topo p, .nfse-login p, .nfse-paginas, .nfse-vazio { color: var(--suave); }
+.nfse-emissor { font-size: .89rem; font-weight: 650; }
+.nfse-badge { display: inline-block; border-radius: 2rem; padding: .18rem .55rem; background: #e0eeeb; color: #124c44; font-size: .77rem; font-weight: 680; }
+.nfse-topo .nfse-badge { margin-left: .35rem; }
+.nfse-cancelada { background: #f8e8e7; color: #8c3328; }
+.nfse-pendente { background: #f8ebcf; color: #664800; }
+
+.nfse-painel, .nfse-resumo > div, .nfse-login {
+    background: var(--papel);
+    border: 1px solid var(--borda);
+    border-radius: .8rem;
+    padding: clamp(.9rem, 2vw, 1.3rem);
+}
+.nfse-filtros { display: grid; grid-template-columns: 1fr .8fr .8fr 1.45fr auto; align-items: end; gap: .75rem; }
+label { display: block; color: var(--suave); font-size: .85rem; font-weight: 650; }
+input:not([type=hidden]), select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.55rem;
+    margin-top: .25rem;
+    padding: .48rem .62rem;
+    border: 1px solid var(--borda);
+    border-radius: .45rem;
+    background: var(--papel);
+    color: var(--texto);
+    font: inherit;
+}
+button, input[type=submit], .nfse-secundario {
+    min-height: 2.55rem;
+    padding: .52rem .82rem;
+    border: 1px solid var(--acao);
+    border-radius: .45rem;
+    background: var(--acao);
+    color: #fff;
+    cursor: pointer;
+    font: 650 .9rem/1.35 system-ui, sans-serif;
+}
+.nfse-secundario { display: inline-flex; align-items: center; border-color: var(--borda); background: var(--papel); color: var(--acao); text-decoration: none; }
+button:hover, input[type=submit]:hover { background: #0e483f; }
+.nfse-secundario:hover { background: #eaf4f1; }
+.nfse-exportar { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .9rem; }
+.nfse-resumo { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: .7rem; margin: .85rem 0; }
+.nfse-resumo dt { font-size: .82rem; font-weight: 620; color: var(--suave); }
+.nfse-resumo dd { margin: .24rem 0 0; font-size: clamp(1.15rem, 3vw, 1.65rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.nfse-tabela { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .87rem; }
+th, td { border-bottom: 1px solid var(--borda); padding: .72rem .55rem; text-align: left; vertical-align: top; }
+thead th { background: #f2f7f5; color: var(--suave); font-size: .8rem; }
+tbody tr:last-child > * { border-bottom: 0; }
+small { display: block; margin-top: .2rem; color: var(--suave); }
+.nfse-curto { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nfse-documentos, .nfse-documentos form { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.nfse-documentos button { border-color: var(--borda); min-height: 1.95rem; padding: .22rem .42rem; background: #fff; color: var(--acao); font-size: .8rem; }
+.nfse-documentos button:hover { background: #eaf4f1; }
+.nfse-chave { margin-top: .3rem; color: var(--suave); font-size: .76rem; }
+.nfse-chave summary { cursor: pointer; }
+.nfse-chave code { overflow-wrap: anywhere; }
+.nfse-paginas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .7rem; margin-top: .9rem; font-size: .88rem; }
+.nfse-vazio { padding-top: .2rem; }
+
+.nfse-login { max-width: 28rem; margin: min(11vh, 6rem) auto 0; padding: clamp(1.25rem, 4vw, 2.2rem); }
+.nfse-login form { display: grid; gap: .9rem; margin: 1.25rem 0 .9rem; }
+.nfse-login input[type=submit] { background: var(--acao); color: #fff; }
+
+@media (max-width: 60rem) {
+    .nfse-filtros { grid-template-columns: 1fr 1fr 1fr; }
+    .nfse-filtros label:last-of-type { grid-column: span 2; }
+}
+
+@media (max-width: 38rem) {
+    .nfse-filtros, .nfse-resumo { grid-template-columns: 1fr 1fr; }
+    .nfse-filtros label:last-of-type, .nfse-filtros button, .nfse-resumo > div:last-child { grid-column: 1 / -1; }
+    .nfse-resumo { gap: .45rem; }
+}

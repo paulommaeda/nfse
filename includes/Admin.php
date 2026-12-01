@@ -49,7 +49,10 @@ final class Admin
         <div class="wrap nfse-wrap">
             <header class="nfse-header">
                 <div><h1>Portal NFS-e</h1><p>Emissão de notas fiscais de serviço em Curitiba</p></div>
-                <?php self::ambienteBadge($config['ambiente']); ?>
+                <div>
+                    <?php self::ambienteBadge($config['ambiente']); ?>
+                    <a class="button" href="<?php echo esc_url(Contabilidade::url()); ?>">Portal da Contabilidade</a>
+                </div>
             </header>
             <nav class="nfse-tabs" aria-label="Áreas do Portal NFS-e">
                 <?php foreach ($tabs as $key => $name): ?>
