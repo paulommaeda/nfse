@@ -329,6 +329,17 @@ final class Admin
                     <div class="nfse-wide"><dt>Descrição</dt><dd><?php echo esc_html($move['descricao']); ?></dd></div>
                 </dl>
                 <?php if ($row['mensagem']): ?><p class="nfse-feedback"><?php echo esc_html($row['mensagem']); ?></p><?php endif; ?>
+                <?php if (Sefin::rejeitouDataEmissao($row['mensagem'])): ?>
+                    <?php $horarioDps = Sefin::horarioDps($row['xml_dps']); ?>
+                    <div class="nfse-feedback">
+                        <?php if ($horarioDps !== ''): ?>
+                            <p>Horário de emissão enviado na DPS (<code>dhEmi</code>) <code><?php echo esc_html($horarioDps); ?></code></p>
+                        <?php endif; ?>
+                        <?php if ($row['estado'] === 'rejeitado'): ?>
+                            <p>Use <strong>Emitir NFS-e</strong> neste movimento para tentar novamente com a mesma DPS. Se o E0008 persistir, solicite à hospedagem a conferência do relógio do servidor.</p>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
                 <div class="nfse-actions">
                     <?php if (in_array($row['estado'], ['revisao', 'rejeitado'], true)): ?>
                         <?php self::form('validar_xml', $id); ?><button class="button">Validar XML sem emitir</button></form>

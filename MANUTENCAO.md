@@ -2,6 +2,18 @@
 
 Este arquivo registra decisões técnicas por versão. Para retomar o trabalho, identifique a versão instalada no WordPress, leia a entrada correspondente e execute o teste indicado. O manual de operação e o contrato do ERP acompanham o histórico. [Manual do operador](LEIA-ME.md) · [API do ERP](API-ERP.md) · [Instruções para futuras alterações](AGENTS.md)
 
+## 1.2.1 · 2 de dezembro de 2026 · Rejeição E0008 da SEFIN
+
+A base é a [1.2.0](https://github.com/paulommaeda/nfse/commit/4d2d64e531f9dcaa8fdf3740c787da3ae1b8c0ab). Em produção, a SEFIN devolveu HTTP 400 com E0008 em uma DPS de dezembro com competência de novembro. O erro compara o horário enviado em `dhEmi` com o processamento da SEFIN. O relato não traz os dois horários para identificar a origem e a magnitude da diferença. A regra foi confirmada no [Anexo I oficial de 09/02/2026](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-i-sefin-adn-dps-nfse-snnfse-v1.01-20260209.xlsx).
+
+Em `Emissao::emitir()`, uma nova tentativa de um movimento rejeitado por E0008 aguarda cinco segundos entre a montagem da DPS e a transmissão, exceto nos segundos finais do dia para evitar acrescentar uma espera na transição do leiaute. A consulta prévia usa o identificador existente. Quando a consulta confirma a ausência da nota, a nova tentativa usa a série e o número existentes, o horário atual e a competência salva. A espera serve para diferenças de poucos segundos. Em nova rejeição E0008, o horário de processamento integra a mensagem quando a SEFIN o informa. `Sefin::horarioDps()` e `Admin::detalhe()` mostram o horário da DPS salva, inclusive para rejeições da 1.2.0. A escolha dos XSDs de produção `20260209` e homologação `20261124`, com adoção deste último em produção na data programada da NT 009, segue o relógio de emissão em Brasília.
+
+**Para reproduzir.** Execute `php tests/reenvio-e0008.php` para simular E0008 em movimento rejeitado em produção, a consulta inconclusiva, outra rejeição e a virada do dia. O teste confere as chamadas na ordem esperada, o identificador, o número e a competência no reenvio e a presença da hora de processamento no retorno.
+
+**Verificação.** Em PHP 8.4.14, passaram os testes `reenvio-e0008.php`, `validacao-dps.php` e `acesso-site.php` e a inspeção de sintaxe dos arquivos PHP alterados. O teste fiscal assinou XML fictício com certificado temporário. O ambiente Windows usou a mesma adaptação descartável de leitura dos XSDs registrada na 1.2.0. A SEFIN foi simulada no teste do reenvio. A diferença entre relógios e o resultado de uma nova tentativa do contribuinte dependem de verificação em produção.
+
+**Impacto, atualização e reversão.** Registros existentes são compatíveis com a versão. Instale a 1.2.1 pelo painel de atualizações do WordPress ou pelo ZIP versionado. A reinstalação do ZIP 1.2.0 reverte o código sem migração de dados. Se a SEFIN continuar rejeitando a DPS por horário, use o detalhe do movimento para conferir os horários e verificar a sincronização do servidor com a hospedagem.
+
 ## 1.2.0 · 2 de dezembro de 2026 · Site restrito e login personalizável
 
 A base é a [1.1.1 validada](https://github.com/paulommaeda/nfse/commit/d12cb7c1ebfdcc39343c928310f4d9b588abf6b3). Naquela versão, o perfil de contabilidade exigia autenticação ao abrir seu portal. O administrador agora pode exigir autenticação também das demais páginas do site e aplicar a identidade visual do colégio ao login.

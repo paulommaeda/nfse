@@ -80,4 +80,6 @@ O status de um movimento retorna `id`, `referencia`, `cnpj_emissor`, `ambiente`,
 
 Na 1.1.1, uma falha local de XSD durante a emissão pode trazer ambiente, esquema, campo XML e código libxml em `mensagem`. Use `estado` para decisões automáticas e apresente `mensagem` ao operador como texto de diagnóstico. A ação **Validar XML sem emitir** do painel exibe o resultado apenas ao usuário que a executou. As rotas e os campos do contrato mantêm o formato da 1.1.0.
 
+A partir da 1.2.1, a mensagem do erro E0008 pode incluir o horário de processamento retornado pela SEFIN. Na nova tentativa pelo painel para um movimento rejeitado com E0008, a transmissão pode levar cinco segundos adicionais.
+
 O endpoint do XML devolve `chave_acesso`, `tipo`, `nome` e `conteudo_base64`. Decodifique o último campo e grave os bytes com o nome informado. O endpoint devolve HTTP `404` se o XML ou o movimento não estiver disponível. Credencial inválida retorna `401`, a exigência de HTTPS retorna `403`, formato inválido retorna `400` e configuração incompatível com o ambiente do envio retorna `409`.

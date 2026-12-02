@@ -1,4 +1,4 @@
-# Portal NFS-e Curitiba 1.2.0
+# Portal NFS-e Curitiba 1.2.1
 
 Plugin independente para receber movimentos de serviços prestados em Curitiba, conferi-los e emitir NFS-e pelo Emissor Nacional. Cada instalação cadastra um CNPJ. As filas de homologação e produção mantêm referências e documentos separados.
 
@@ -53,6 +53,14 @@ Para mensalidades com responsável e aluno distintos, informe o responsável em 
 O histórico do incidente, os campos por leiaute, os testes e as instruções para manutenção estão em [MANUTENCAO.md](MANUTENCAO.md).
 
 Em caso de resposta inconclusiva, abra o movimento e escolha **Consultar SEFIN**. O portal consulta o identificador da DPS e confere o XML retornado. Se for necessário reenviar, **Reconsultar e reenviar mesma DPS** preserva a identificação fiscal. Se a nota localizada for de outro movimento, confira a numeração e o documento no Emissor Nacional.
+
+### SEFIN E0008 na emissão
+
+A SEFIN rejeita a DPS quando seu horário de emissão é posterior ao horário de processamento. O horário de emissão vem do relógio do servidor, no fuso de Brasília. A competência da planilha continua sendo a do serviço.
+
+Se o movimento estiver **Rejeitado**, abra o registro existente e clique em **Emitir NFS-e**. O portal consulta a mesma DPS antes de transmiti-la. Se precisar enviar, gera e assina o XML com o horário atual e aguarda cinco segundos antes da transmissão, exceto junto à meia-noite. A espera dá margem a pequenas diferenças de relógio.
+
+Se o erro persistir, o detalhe do movimento mostra a hora enviada e, quando a SEFIN a informar, a hora de processamento. Com esses horários, peça à hospedagem para verificar a sincronização do relógio do servidor. O botão **Validar XML sem emitir** confere o XML localmente. Essa validação independe do relógio da SEFIN.
 
 Na emissão de ME/EPP, preencha **Total aproximado do Simples (%)** para a competência do movimento. Se os totais foram apurados por esfera, preencha juntos os três campos de total aproximado federal, estadual e municipal. Movimentos rejeitados podem ser corrigidos na fila e enviados novamente com a mesma DPS.
 

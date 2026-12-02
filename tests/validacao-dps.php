@@ -150,3 +150,14 @@ foreach ([false, true] as $modoAnterior) {
 }
 libxml_use_internal_errors(false);
 echo 'OK diagnóstico de campo, privacidade e modo de erros do libxml' . PHP_EOL;
+
+$erroHorario = Sefin::mensagem(['http' => 400, 'dados' => ['erros' => [['Codigo' => 'E0008', 'Descricao' => 'Data de emissão posterior']]]]);
+conferir(Sefin::rejeitouDataEmissao($erroHorario), 'O E0008 já salvo precisa ser reconhecido.');
+conferir(!Sefin::rejeitouDataEmissao('SEFIN HTTP 400 · E00080 Outro erro'), 'Reconheceu outro código como E0008.');
+conferir(!Sefin::rejeitouDataEmissao('SEFIN HTTP 403 · E0008'), 'Reconheceu uma resposta sem a rejeição esperada.');
+conferir(Sefin::horarioDps($client->dps($row, $emissor, $completo)) === '2026-12-01T15:00:00-03:00', 'O horário deve vir do XML enviado.');
+conferir(Sefin::horarioDps(null) === '' && Sefin::horarioDps('<inválido>') === '', 'XML indisponível tem diagnóstico incorreto.');
+$horarioSefin = '2026-12-01T14:59:59.9999999-03:00';
+conferir(Sefin::horarioFiscal($horarioSefin) === $horarioSefin, 'O horário da SEFIN deve preservar fuso e frações.');
+conferir(Sefin::horarioFiscal(['indisponível']) === '' && Sefin::horarioFiscal('texto do retorno') === '', 'Apenas um horário deve ser exibido.');
+echo 'OK reconhecimento do E0008 e horários para diagnóstico' . PHP_EOL;

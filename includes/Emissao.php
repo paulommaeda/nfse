@@ -41,6 +41,7 @@ final class Emissao
         }
         $config = Config::emissor($row['ambiente']);
         $client = self::cliente($row, $config);
+        $aguardarHorario = $row['estado'] === 'rejeitado' && Sefin::rejeitouDataEmissao($row['mensagem']);
         $changes = ['estado' => 'enviando', 'mensagem' => null] + self::novaIdentificacaoDps($row, $config);
         $row = Banco::transicao($row, $changes);
         $emTransmissao = !empty($row['xml_dps']) || $reenviar;
@@ -54,12 +55,22 @@ final class Emissao
             }
             $xml = $client->dps($row, $config, Banco::dados($row));
             $row = Banco::transicao($row, ['xml_dps' => $xml, 'hash_envio' => hash('sha256', $row['dados'])]);
+            if ($aguardarHorario && Config::agora()->format('H:i:s') < '23:59:54') {
+                // Dá margem à diferença entre relógios e evita atravessar a virada do leiaute à meia-noite.
+                sleep(5);
+            }
             $emTransmissao = true;
             $res = $client->enviar($xml);
             if ($res['http'] === 201) {
                 return self::registrarNota($row, $res);
             }
             $mensagem = Sefin::mensagem($res);
+            if (Sefin::rejeitouDataEmissao($mensagem)) {
+                $processamento = Sefin::horarioFiscal($res['dados']['dataHoraProcessamento'] ?? null);
+                if ($processamento !== '') {
+                    $mensagem .= ' Horário do processamento informado pela SEFIN: ' . $processamento . '.';
+                }
+            }
             if (in_array($res['http'], [400, 403], true) && (!empty($res['dados']['erros']) || !empty($res['dados']['erro']))) {
                 if ($res['http'] === 400) {
                     try {

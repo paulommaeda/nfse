@@ -319,6 +319,31 @@ final class Sefin
         return $xp;
     }
 
+    public static function rejeitouDataEmissao(?string $mensagem): bool
+    {
+        return $mensagem !== null && str_starts_with($mensagem, 'SEFIN HTTP 400 · ') &&
+            preg_match('/\bE0008\b/', $mensagem) === 1;
+    }
+
+    public static function horarioDps(?string $xml): string
+    {
+        if ($xml === null || $xml === '') {
+            return '';
+        }
+        try {
+            $xp = self::xpath($xml);
+            return self::horarioFiscal($xp->evaluate('string(/n:DPS/n:infDPS/n:dhEmi)'));
+        } catch (RuntimeException $e) {
+            return '';
+        }
+    }
+
+    public static function horarioFiscal(mixed $valor): string
+    {
+        return is_string($valor) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/D', $valor)
+            ? $valor : '';
+    }
+
     private function request(string $method, string $path, ?array $payload = null): array
     {
         if (!function_exists('curl_init')) {
