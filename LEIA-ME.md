@@ -1,4 +1,4 @@
-# Portal NFS-e Curitiba 1.1.1
+# Portal NFS-e Curitiba 1.2.0
 
 Plugin independente para receber movimentos de serviços prestados em Curitiba, conferi-los e emitir NFS-e pelo Emissor Nacional. Cada instalação cadastra um CNPJ. As filas de homologação e produção mantêm referências e documentos separados.
 
@@ -25,6 +25,16 @@ O WordPress verifica as versões no repositório público [paulommaeda/nfse](htt
 4. O ZIP reúne os XMLs de autorização e os eventos disponíveis. Para baixar o PDF, use **DANFSe** na linha da nota. O link abre a consulta oficial. O ZIP requer a extensão Zip do PHP. Ao abrir o relatório no Excel, importe a chave de acesso e os demais identificadores como texto para preservar todos os dígitos.
 
 O perfil dá acesso à consulta e aos arquivos das notas deste plugin. A emissão, o cancelamento, o certificado e a chave do ERP são gerenciados pelo perfil administrativo. Se o site usa cache de página ou CDN, exclua a rota do portal e a URL alternativa com o parâmetro `portal_nfse_contabilidade` do cache.
+
+## Acesso do site e tela de login
+
+1. Abra **Portal NFS-e → Acesso do site**, selecione uma logo da biblioteca de mídia e defina as cores do painel, fundo e botão. Salve e use **Prévia do login** para conferir a página.
+2. Para exigir login, marque **Restringir o site a usuários conectados** e salve. A opção vem desligada. O login está em `/entrar-nfse/` ou `/?portal_nfse_login=1` com links permanentes simples. Ele usa a autenticação e a recuperação de senha do WordPress.
+3. Se outro plugin precisa de um endereço público para autenticação ou retorno de SSO, cadastre o caminho exato em **Exceções para integrações de acesso**. Se ele também controla a página de login, libere o endereço `/entrar-nfse/` nas regras desse plugin. A restrição abrange as páginas do WordPress e suas rotas REST de conteúdo. Cada plugin continua responsável por autorizar suas rotas REST. A integração com o ERP usa sua própria chave.
+
+Para integrar por código, o filtro `portal_nfse_restringir_pagina` recebe a decisão inicial e o caminho relativo ao site. O filtro `portal_nfse_restringir_rota_rest` recebe a decisão inicial e um `WP_REST_Request`.
+
+Ao ativar a restrição, limpe o cache público de páginas do WordPress e do CDN. URLs de arquivos estáticos podem ser atendidas diretamente pelo servidor. Guarde documentos privados em um armazenamento que exija autorização no download.
 
 ## Planilhas e revisão
 

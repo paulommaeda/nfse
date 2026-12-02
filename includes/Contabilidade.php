@@ -89,8 +89,7 @@ final class Contabilidade
             if ($post) {
                 self::erro('Entre no portal para baixar os documentos.', 403);
             }
-            status_header(200);
-            ContabilidadeVista::login(self::url());
+            AcessoSite::login(self::url());
             exit;
         }
         if (!current_user_can(self::PERMISSAO) && !current_user_can(CAPABILITY)) {

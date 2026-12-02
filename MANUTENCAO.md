@@ -2,6 +2,25 @@
 
 Este arquivo registra decisões técnicas por versão. Para retomar o trabalho, identifique a versão instalada no WordPress, leia a entrada correspondente e execute o teste indicado. O manual de operação e o contrato do ERP acompanham o histórico. [Manual do operador](LEIA-ME.md) · [API do ERP](API-ERP.md) · [Instruções para futuras alterações](AGENTS.md)
 
+## 1.2.0 · 2 de dezembro de 2026 · Site restrito e login personalizável
+
+A base é a [1.1.1 validada](https://github.com/paulommaeda/nfse/commit/d12cb7c1ebfdcc39343c928310f4d9b588abf6b3). Naquela versão, o perfil de contabilidade exigia autenticação ao abrir seu portal. O administrador agora pode exigir autenticação também das demais páginas do site e aplicar a identidade visual do colégio ao login.
+
+| Arquivo e ponto de entrada | Comportamento |
+| --- | --- |
+| `includes/AcessoSite.php` · `protegerPagina()`, `protegerRest()` | O site fica público por padrão. Quando a restrição está ativa, visitantes são encaminhados ao login e as rotas de conteúdo do WordPress exigem autenticação. As exceções usam caminhos exatos e as APIs dos outros plugins conservam seus próprios controles. |
+| `includes/Admin.php` · `acessoSite()`, `salvarAcesso()` | O painel salva a restrição, a logo, as cores e os caminhos públicos em uma opção própria. Exige a mesma permissão administrativa e o nonce do painel fiscal. |
+| `includes/views/`, `assets/acesso-site.css`, `assets/acesso-admin.js` | O formulário reaproveita o login nativo, fica ao lado da marca no desktop e abaixo dela no celular. O rodapé mostra “Desenvolvido por Paulo Maeda” e a versão ativa. |
+| `includes/Contabilidade.php`, `includes/ContabilidadeVista.php` | O portal de contabilidade usa a mesma identidade de login e a mesma assinatura. |
+
+**Para reproduzir.** Abra **Portal NFS-e → Acesso do site**, selecione a logo e as cores e salve. Ative a restrição e abra uma página em janela anônima. Após o login, confira o retorno ao endereço original. Repita com um caminho público cadastrado e teste a API do ERP com sua credencial.
+
+**Verificação automatizada.** Rode `php tests/acesso-site.php` para conferir a opção desligada, retornos de login, exceções, acesso autenticado e escopo REST. Rode `php tests/validacao-dps.php` para repetir a regressão de NBS e XSD da base fiscal.
+
+Na revisão de 02/12, o teste de acesso e a inspeção de sintaxe PHP e JavaScript passaram. Em WordPress 7.1.5 local com SQLite e PHP 8.4.14, os testes HTTP aprovaram gravação no painel, redirecionamento, login nativo, prévia, logo, cores, assinatura, exceções exatas, feeds, sitemaps, REST de conteúdo e a API do ERP com credencial fictícia. O ambiente isolado do Windows retornava falso em `is_readable()` para arquivos que podiam ser abertos. A cópia descartável do WordPress e a execução local do teste fiscal usaram uma adaptação de leitura. O gerador fiscal e os XSDs da 1.1.1 são os mesmos. A verificação não transmitiu notas à SEFIN nem executou plugins de acesso da instalação do colégio.
+
+**Impacto e reversão.** A opção fica desligada na instalação. Não há migração da tabela fiscal ou mudança no contrato da planilha ou do ERP. Para desativar a restrição, desmarque a opção e salve. Para voltar ao código anterior, reinstale o ZIP 1.1.1. Ao ativar a restrição, exclua o portal e as páginas protegidas do cache público e verifique arquivos estáticos que precisem de acesso privado.
+
 ## 1.1.1 · 1 de dezembro de 2026 · DPS rejeitada em produção quando há NBS
 
 ### Incidente e reprodução na 1.1.0

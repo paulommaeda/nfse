@@ -6,23 +6,6 @@ defined('ABSPATH') || exit;
 
 final class ContabilidadeVista
 {
-    public static function login(string $url): void
-    {
-        self::abrir();
-        ?>
-        <section class="nfse-login">
-            <h1>Portal da Contabilidade</h1>
-            <p>Entre para consultar e baixar as NFS-e do colégio.</p>
-            <?php wp_login_form([
-                'redirect' => $url, 'remember' => false,
-                'label_username' => 'Usuário ou e-mail', 'label_password' => 'Senha', 'label_log_in' => 'Entrar',
-            ]); ?>
-            <a href="<?php echo esc_url(wp_lostpassword_url($url)); ?>">Esqueci minha senha</a>
-        </section>
-        <?php
-        self::fechar();
-    }
-
     public static function notas(array $emissor, array $filtros, array $resumo, array $notas, int $pagina, int $paginas): void
     {
         self::abrir();
@@ -172,6 +155,7 @@ final class ContabilidadeVista
 
     private static function fechar(): void
     {
+        AcessoSite::rodape();
         echo '</main></body></html>';
     }
 }

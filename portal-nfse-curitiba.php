@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Portal NFS-e Curitiba
  * Description: Importação de movimentos fiscais, emissão nacional de NFS-e e integração REST com ERP.
- * Version: 1.1.1
+ * Version: 1.2.0
  * Requires at least: 6.2
  * Requires PHP: 8.1
  * Update URI: https://github.com/paulommaeda/nfse
@@ -14,11 +14,11 @@ namespace PortalNFSe;
 
 defined('ABSPATH') || exit;
 
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const MUNICIPIO = '4106902';
 const CAPABILITY = 'manage_options';
 
-foreach (['Config', 'Movimento', 'Planilha', 'Banco', 'Sefin', 'Emissao', 'Api', 'Admin', 'Atualizacao', 'Contabilidade', 'ContabilidadeVista'] as $class) {
+foreach (['Config', 'Movimento', 'Planilha', 'Banco', 'Sefin', 'Emissao', 'Api', 'Admin', 'Atualizacao', 'AcessoSite', 'Contabilidade', 'ContabilidadeVista'] as $class) {
     require_once __DIR__ . '/includes/' . $class . '.php';
 }
 
@@ -28,3 +28,4 @@ add_action('rest_api_init', [Api::class, 'rotas']);
 Admin::registrar(__FILE__);
 Atualizacao::registrar(__FILE__);
 Contabilidade::registrar();
+AcessoSite::registrar();

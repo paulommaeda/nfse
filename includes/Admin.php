@@ -35,13 +35,17 @@ final class Admin
         wp_localize_script(self::SLUG, 'portalNFSe', [
             'url' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce(self::AJAX), 'action' => self::AJAX,
         ]);
+        if (self::query('view') === 'acesso') {
+            wp_enqueue_media();
+            wp_enqueue_script(self::SLUG . '-acesso', plugins_url('assets/acesso-admin.js', self::$file), ['media-editor'], VERSION, true);
+        }
     }
 
     public static function pagina(): void
     {
         self::permissao();
         $view = sanitize_key(self::query('view'));
-        $tabs = ['fila' => 'Movimentos', 'importar' => 'Importar planilha', 'config' => 'Configurações', 'integracao' => 'API do ERP'];
+        $tabs = ['fila' => 'Movimentos', 'importar' => 'Importar planilha', 'config' => 'Configurações', 'integracao' => 'API do ERP', 'acesso' => 'Acesso do site'];
         $view = isset($tabs[$view]) ? $view : 'fila';
         $config = Config::atual();
         $message = self::lerMensagem();
@@ -62,7 +66,7 @@ final class Admin
             <?php if ($message): ?>
                 <div class="notice <?php echo empty($message['erro']) ? 'notice-success' : 'notice-error'; ?>"><p><?php echo esc_html($message['texto']); ?></p></div>
             <?php endif; ?>
-            <?php if ($view !== 'config' && $config['cnpj'] === ''): ?>
+            <?php if (!in_array($view, ['config', 'acesso'], true) && $config['cnpj'] === ''): ?>
                 <div class="notice notice-warning"><p>Cadastre o emissor para começar. <a href="<?php echo esc_url(self::url('config')); ?>">Configurar emissor</a></p></div>
             <?php endif; ?>
             <?php
@@ -70,10 +74,54 @@ final class Admin
                 'config' => self::configuracoes($config),
                 'importar' => self::importacao($config, $message['linhas'] ?? []),
                 'integracao' => self::integracao(),
+                'acesso' => self::acessoSite(),
                 default => self::query('movimento') !== '' ? self::detalhe(absint(self::query('movimento')), $config) : self::fila($config),
             };
             ?>
         </div>
+        <?php
+    }
+
+    private static function acessoSite(): void
+    {
+        $config = AcessoSite::obter();
+        $logo = AcessoSite::logo((int) $config['logo']);
+        ?>
+        <section class="nfse-card">
+            <div class="nfse-card-header">
+                <h2>Acesso do site</h2>
+                <a class="button" href="<?php echo esc_url(AcessoSite::url(['previa' => '1'])); ?>" target="_blank" rel="noopener">Prévia do login</a>
+            </div>
+            <?php self::form('acesso'); ?>
+                <p><label><input type="checkbox" name="restrito" value="1" <?php checked($config['restrito']); ?>> Restringir o site a usuários conectados</label></p>
+                <p class="description">Ao ativar, visitantes são encaminhados para o login. A integração com o ERP usa sua própria autenticação.</p>
+                <?php if (get_option('users_can_register')): ?>
+                    <p class="description">O cadastro público do WordPress está ativo. Confira quem pode criar contas antes de restringir o site.</p>
+                <?php endif; ?>
+                <h3>Identidade da tela de login</h3>
+                <input type="hidden" name="logo" id="nfse-acesso-logo" value="<?php echo esc_attr($config['logo']); ?>">
+                <img id="nfse-acesso-logo-preview" <?php if ($logo): ?>src="<?php echo esc_url($logo); ?>"<?php else: ?>hidden<?php endif; ?> alt="Prévia da logo" style="max-width:180px;max-height:75px;width:auto;height:auto">
+                <p>
+                    <button type="button" class="button" id="nfse-acesso-logo-escolher">Selecionar logo</button>
+                    <button type="button" class="button" id="nfse-acesso-logo-remover" <?php if (!$logo): ?>hidden<?php endif; ?>>Remover logo</button>
+                </p>
+                <div class="nfse-fields">
+                    <?php foreach (['painel' => 'Painel da marca', 'fundo' => 'Fundo do formulário', 'botao' => 'Botão de entrar'] as $campo => $rotulo): ?>
+                        <label class="nfse-field"><?php echo esc_html($rotulo); ?>
+                            <input type="color" name="<?php echo esc_attr($campo); ?>" value="<?php echo esc_attr($config[$campo]); ?>">
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <details>
+                    <summary>Exceções para integrações de acesso</summary>
+                    <p class="description">Informe apenas os caminhos públicos que outro plugin precisa receber, um por linha. Exemplo: <code>/acesso-sso/</code>.</p>
+                    <label class="nfse-field">Caminhos públicos
+                        <textarea name="excecoes" rows="4" placeholder="/acesso-sso/"><?php echo esc_textarea(implode("\n", $config['excecoes'])); ?></textarea>
+                    </label>
+                </details>
+                <?php submit_button('Salvar acesso do site'); ?>
+            </form>
+        </section>
         <?php
     }
 
@@ -353,11 +401,16 @@ final class Admin
         $op = sanitize_key((string) self::param('op'));
         check_admin_referer(self::POST . '_' . $op);
         $id = absint(self::param('id'));
-        $view = in_array($op, ['config', 'certificado', 'testar'], true) ? 'config' : ($op === 'importar' ? 'importar' : 'fila');
+        $view = match ($op) {
+            'config', 'certificado', 'testar' => 'config',
+            'importar', 'acesso' => $op,
+            default => 'fila',
+        };
         try {
             $message = match ($op) {
                 'config' => self::salvarConfig(), 'certificado' => self::salvarCertificado(),
                 'testar' => self::testar(), 'importar' => self::processarImportacao(),
+                'acesso' => self::salvarAcesso(),
                 default => self::acaoMovimento($op, $id),
             };
         } catch (Throwable $e) {
@@ -436,6 +489,12 @@ final class Admin
     {
         Config::salvar(wp_unslash($_POST));
         return ['texto' => 'Configurações do emissor salvas.'];
+    }
+
+    private static function salvarAcesso(): array
+    {
+        AcessoSite::salvar(wp_unslash($_POST));
+        return ['texto' => 'Configurações de acesso salvas.'];
     }
 
     private static function salvarCertificado(): array

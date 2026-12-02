@@ -1,0 +1,86 @@
+:root { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--nfse-fundo); color: var(--nfse-fundo-texto); }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+h1, h2, p { margin: 0; }
+
+.nfse-login-layout {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+}
+.nfse-login-painel {
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    align-items: center;
+    background: var(--nfse-painel);
+    color: var(--nfse-painel-texto);
+    padding: clamp(2rem, 7vw, 7rem);
+}
+.nfse-login-painel::after {
+    content: "";
+    position: absolute;
+    inset: -16rem auto auto 56%;
+    width: 32rem;
+    height: 32rem;
+    border: 1px solid currentColor;
+    opacity: .18;
+    border-radius: 50%;
+    pointer-events: none;
+}
+.nfse-login-painel h2 { font-size: clamp(2.3rem, 5vw, 5rem); line-height: 1; letter-spacing: -.06em; margin: 1.4rem 0 .7rem; }
+.nfse-login-painel p { max-width: 30ch; }
+.nfse-login-empresa { font-weight: 650; }
+.nfse-login-logo { display: block; width: auto; height: auto; max-width: min(100%, 15rem); max-height: 6rem; object-fit: contain; }
+
+.nfse-login-acesso { display: grid; place-items: center; padding: clamp(1.4rem, 5vw, 4.5rem); }
+.nfse-login-formulario { width: min(100%, 26rem); }
+.nfse-login-formulario h1 { font-size: clamp(1.85rem, 3vw, 2.7rem); line-height: 1.15; letter-spacing: -.045em; margin-bottom: 1.35rem; }
+.nfse-login-formulario form { display: grid; gap: 1rem; margin: 0 0 1rem; }
+.nfse-login-formulario label { display: block; font-size: .88rem; font-weight: 600; }
+.nfse-login-formulario input[type=text], .nfse-login-formulario input[type=password] {
+    display: block;
+    width: 100%;
+    margin-top: .35rem;
+    min-height: 3rem;
+    border-radius: .7rem;
+    border: 1px solid currentColor;
+    padding: .6rem .8rem;
+    background-color: var(--nfse-fundo);
+    color: inherit;
+    font: inherit;
+}
+.nfse-login-formulario input[type=checkbox] { accent-color: var(--nfse-botao); margin-inline: 0 .4rem; }
+.nfse-login-formulario input[type=submit], .nfse-login-botao {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 3rem;
+    padding: .6rem 1rem;
+    width: 100%;
+    border: 0;
+    border-radius: .7rem;
+    background-color: var(--nfse-botao);
+    color: var(--nfse-botao-texto);
+    text-decoration: none;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.nfse-login-formulario input[type=submit]:focus-visible, .nfse-login-botao:focus-visible { outline-color: var(--nfse-fundo-texto); }
+.nfse-login-formulario input[type=submit]:hover, .nfse-login-botao:hover { filter: brightness(.9); }
+.nfse-login-formulario > p + p { margin-top: 1rem; }
+.nfse-login-formulario fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.nfse-login-previa { margin: -.55rem 0 1rem; font-size: .86rem; }
+.nfse-assinatura { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: 2rem; font-size: .82rem; }
+
+@media (max-width: 48rem) {
+    .nfse-login-layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .nfse-login-painel { padding: 1.5rem; }
+    .nfse-login-painel h2 { margin-top: .8rem; }
+    .nfse-login-logo { max-height: 3.5rem; }
+    .nfse-login-acesso { padding-block: 2rem; place-items: start center; }
+}
