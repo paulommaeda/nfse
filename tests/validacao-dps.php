@@ -70,7 +70,9 @@ $cenarios = [
     ['producao', '2026-12-01T15:00:00-03:00', '20260209'],
     ['homologacao', '2026-12-01T15:00:00-03:00', '20261124'],
     ['producao', '2026-12-06T23:59:59-03:00', '20260209'],
-    ['producao', '2026-12-07T00:00:00-03:00', '20261124'],
+    ['producao', '2026-12-07T00:00:00-03:00', '20260209'],
+    ['homologacao', '2026-12-07T00:00:00-03:00', '20261124'],
+    ['producao', '2027-01-01T12:00:00-03:00', '20260209'],
 ];
 
 foreach ($cenarios as [$ambiente, $data, $esquema]) {
@@ -97,6 +99,8 @@ foreach ($cenarios as [$ambiente, $data, $esquema]) {
         conferir($xp->evaluate("string($serv/n:xDescServ)") === $base['descricao'], 'A descrição mudou.');
         $tpAmb = $ambiente === 'producao' ? '1' : '2';
         conferir($xp->evaluate('string(/n:DPS/n:infDPS/n:tpAmb)') === $tpAmb, 'Ambiente incorreto na DPS.');
+        conferir($xp->evaluate('string(/n:DPS/n:infDPS/n:dCompet)') === $base['competencia'], 'A competência não pode acompanhar a data de emissão.');
+        conferir($xp->evaluate('string(/n:DPS/n:infDPS/n:dhEmi)') === $data, 'O relógio de emissão mudou.');
         $inf = $xp->query('/n:DPS/n:infDPS')->item(0);
         $digest = base64_encode(hash('sha1', $inf->C14N(), true));
         conferir($xp->evaluate('string(//s:DigestValue)') === $digest, 'O digest não corresponde ao XML final.');
@@ -104,7 +108,13 @@ foreach ($cenarios as [$ambiente, $data, $esquema]) {
         $assinatura = base64_decode($xp->evaluate('string(//s:SignatureValue)'), true);
         conferir(openssl_verify($signed->C14N(), $assinatura, $pem, OPENSSL_ALGO_SHA1) === 1, 'Assinatura inválida.');
     }
-    echo "OK $ambiente em $data com e sem NBS ($esquema)" . PHP_EOL;
+    $destino = (new \ReflectionMethod(Sefin::class, 'perfil'))->invoke($client);
+    $baseEsperada = $ambiente === 'producao' ? 'https://sefin.nfse.gov.br/SefinNacional' : 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional';
+    conferir($destino['base'] === $baseEsperada && $destino['xsd'] === $esquema, 'Endereço e leiaute precisam usar o mesmo perfil.');
+    $evento = new DOMDocument();
+    conferir($evento->loadXML($client->cancelamento($row + ['chave' => str_repeat('1', 50)], '1', 'Cancelamento fictício para teste.'), LIBXML_NONET), 'XML de cancelamento inválido.');
+    conferir($evento->schemaValidate(dirname(__DIR__) . "/schemas/$esquema/pedRegEvento_v1.01.xsd"), 'Cancelamento incompatível com o XSD do endereço.');
+    echo "OK $ambiente em $data com e sem NBS, e cancelamento ($esquema)" . PHP_EOL;
 }
 
 Config::$data = new DateTimeImmutable('2026-12-01T15:00:00-03:00');

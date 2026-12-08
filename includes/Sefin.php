@@ -15,7 +15,27 @@ final class Sefin
     private const DSIG = 'http://www.w3.org/2000/09/xmldsig#';
     private const C14N = 'http://www.w3.org/TR/2001/REC-xml-c14n-20010315';
     private const MAX_RESPONSE = 10 * 1024 * 1024;
-    private const INICIO_NT009_PRODUCAO = '2026-12-07';
+    // O leiaute acompanha o endereço da API, não o calendário de implantação.
+    // Produção 1.01 permanece na NT004 durante a convivência com os novos endpoints.
+    private const PERFIS = [
+        'producao' => [
+            'base' => 'https://sefin.nfse.gov.br/SefinNacional',
+            'xsd' => '20260209',
+            'nt009' => false,
+            'tpAmb' => '1',
+        ],
+        'homologacao' => [
+            'base' => 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional',
+            'xsd' => '20261124',
+            'nt009' => true,
+            'tpAmb' => '2',
+        ],
+    ];
+
+    private function perfil(): array
+    {
+        return self::PERFIS[$this->ambiente] ?? throw new RuntimeException('Ambiente da SEFIN inválido.');
+    }
 
     public function __construct(private string $ambiente, private array $cert) {}
 
@@ -27,7 +47,8 @@ final class Sefin
     public function dps(array $row, array $emissor, array $movimento): string
     {
         $agora = Config::agora();
-        $nt009 = $this->ambiente === 'homologacao' || $agora->format('Y-m-d') >= self::INICIO_NT009_PRODUCAO;
+        $perfil = $this->perfil();
+        $nt009 = $perfil['nt009'];
         $destinatarioSeparado = $movimento['destinatario_documento'] !== '';
         if (!$nt009 && $destinatarioSeparado && $movimento['ibscbs_operacao'] === '') {
             throw new RuntimeException('Para identificar um destinatário separado neste leiaute, preencha os quatro campos de IBS/CBS no movimento.');
@@ -71,7 +92,7 @@ final class Sefin
             self::ibscbs($inf, $movimento, $nt009);
         }
         $this->assinar($inf);
-        return $this->validar($xml, $nt009 ? '20261124' : '20260209', 'DPS_v1.01.xsd');
+        return $this->validar($xml, $perfil['xsd'], 'DPS_v1.01.xsd');
     }
 
     private static function pessoa(DOMElement $parent, string $tag, array $movimento, string $prefixo): void
@@ -150,12 +171,12 @@ final class Sefin
         ]);
         self::campos(self::el($inf, 'e101101'), ['xDesc' => 'Cancelamento de NFS-e', 'cMotivo' => $codigo, 'xMotivo' => $motivo]);
         $this->assinar($inf);
-        return $this->validar($xml, '20261124', 'pedRegEvento_v1.01.xsd');
+        return $this->validar($xml, $this->perfil()['xsd'], 'pedRegEvento_v1.01.xsd');
     }
 
     private function codigoAmbiente(): string
     {
-        return $this->ambiente === 'producao' ? '1' : '2';
+        return $this->perfil()['tpAmb'];
     }
 
     private function documento(string $root): DOMDocument
@@ -349,7 +370,7 @@ final class Sefin
         if (!function_exists('curl_init')) {
             throw new RuntimeException('A comunicação com a SEFIN requer a extensão cURL.');
         }
-        $base = $this->ambiente === 'producao' ? 'https://sefin.nfse.gov.br/SefinNacional' : 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional';
+        $base = $this->perfil()['base'];
         $file = tmpfile();
         if (!$file) {
             throw new RuntimeException('Não foi possível preparar a autenticação TLS no servidor.');

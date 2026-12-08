@@ -56,7 +56,7 @@ final class Emissao
             $xml = $client->dps($row, $config, Banco::dados($row));
             $row = Banco::transicao($row, ['xml_dps' => $xml, 'hash_envio' => hash('sha256', $row['dados'])]);
             if ($aguardarHorario && Config::agora()->format('H:i:s') < '23:59:54') {
-                // Dá margem à diferença entre relógios e evita atravessar a virada do leiaute à meia-noite.
+                // Dá margem a pequenas diferenças entre relógios. Mantém a exceção da 1.2.1 junto à meia-noite.
                 sleep(5);
             }
             $emTransmissao = true;
