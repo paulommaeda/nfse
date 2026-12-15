@@ -238,12 +238,13 @@ final class Admin
         $env = in_array($selected, ['homologacao', 'producao'], true) ? $selected : $config['ambiente'];
         $status = sanitize_key(self::query('estado'));
         $search = sanitize_text_field(self::query('busca'));
-        $data = Banco::fila($env, $status, substr($search, 0, 150), max(1, absint(self::query('pagina'))));
+        $periodo = self::periodoFila();
+        $data = Banco::fila($env, $status, substr($search, 0, 150), max(1, absint(self::query('pagina'))), $periodo['competencia'] ?? '');
         $canEmit = $env === $config['ambiente'] && ($env === 'homologacao' || $config['producao']);
         ?>
         <div class="nfse-counters">
             <?php foreach (['revisao' => 'Em revisão', 'emitido' => 'Emitidos', 'rejeitado' => 'Rejeitados', 'verificar' => 'Consultar SEFIN'] as $key => $label): ?>
-                <a href="<?php echo esc_url(self::url('fila', ['ambiente' => $env, 'estado' => $key])); ?>">
+                <a href="<?php echo esc_url(self::url('fila', ['ambiente' => $env, 'estado' => $key] + $periodo)); ?>">
                     <span><?php echo esc_html($label); ?></span><strong><?php echo esc_html(number_format_i18n((int) ($data['counts'][$key]->total ?? 0))); ?></strong>
                 </a>
             <?php endforeach; ?>
@@ -254,6 +255,9 @@ final class Admin
                 <input type="hidden" name="page" value="<?php echo esc_attr(self::SLUG); ?>">
                 <?php self::select('ambiente', 'Ambiente', $env, ['homologacao' => 'Homologação', 'producao' => 'Produção']); ?>
                 <?php self::select('estado', 'Status', $status, ['' => 'Todos os status'] + Banco::STATUS); ?>
+                <label class="nfse-field">Competência
+                    <input type="month" name="competencia" value="<?php echo esc_attr($periodo['competencia'] ?? ''); ?>" placeholder="AAAA-MM" pattern="20[0-9]{2}-(0[1-9]|1[0-2])">
+                </label>
                 <?php self::campo('busca', 'Referência ou chave de acesso', $search, false, 100, 'search'); ?>
                 <button class="button">Filtrar</button>
             </form>
@@ -269,7 +273,7 @@ final class Admin
                             <?php if ($canEmit): ?><th class="nfse-checkbox"><input type="checkbox" id="nfse-check-all" aria-label="Selecionar todos os movimentos desta página"></th><?php endif; ?>
                             <th>Referência / Tomador</th><th>Competência</th><th>Valor</th><th>Origem</th><th>Status</th><th></th>
                         </tr></thead><tbody>
-                        <?php foreach ($data['items'] as $row): $move = Banco::dados($row); $url = self::url('fila', ['movimento' => $row['id']]); ?>
+                        <?php foreach ($data['items'] as $row): $move = Banco::dados($row); $url = self::url('fila', ['movimento' => $row['id']] + $periodo); ?>
                             <tr data-row="<?php echo esc_attr($row['id']); ?>">
                                 <?php if ($canEmit): ?><td><?php if (in_array($row['estado'], ['revisao', 'rejeitado'], true)): ?>
                                     <input class="nfse-check" type="checkbox" value="<?php echo esc_attr($row['id']); ?>" aria-label="<?php echo esc_attr('Selecionar ' . $row['referencia']); ?>">
@@ -285,7 +289,7 @@ final class Admin
                 </div>
                 <?php if ($data['pages'] > 1): ?>
                     <p class="nfse-pagination">
-                        <?php $args = ['ambiente' => $env, 'estado' => $status, 'busca' => $search]; ?>
+                        <?php $args = ['ambiente' => $env, 'estado' => $status, 'busca' => $search] + $periodo; ?>
                         <?php if ($data['page'] > 1): ?><a class="button" href="<?php echo esc_url(self::url('fila', $args + ['pagina' => $data['page'] - 1])); ?>">Anterior</a><?php endif; ?>
                         <span>Página <?php echo esc_html($data['page']); ?> de <?php echo esc_html($data['pages']); ?></span>
                         <?php if ($data['page'] < $data['pages']): ?><a class="button" href="<?php echo esc_url(self::url('fila', $args + ['pagina' => $data['page'] + 1])); ?>">Próxima</a><?php endif; ?>
@@ -307,7 +311,7 @@ final class Admin
         $env = $row['ambiente'];
         $canEmit = $env === $config['ambiente'] && ($env === 'homologacao' || $config['producao']);
         ?>
-        <p><a href="<?php echo esc_url(self::url('fila', ['ambiente' => $env])); ?>">← Voltar aos movimentos</a></p>
+        <p><a href="<?php echo esc_url(self::url('fila', ['ambiente' => $env] + self::periodoFila())); ?>">← Voltar aos movimentos</a></p>
         <div class="nfse-detail">
             <section class="nfse-card">
                 <div class="nfse-card-header"><h2><?php echo esc_html($row['referencia']); ?></h2><?php self::statusBadge($row['estado']); ?></div>
@@ -625,6 +629,12 @@ final class Admin
     private static function query(string $key): string
     {
         return is_string($_GET[$key] ?? null) ? wp_unslash($_GET[$key]) : '';
+    }
+
+    private static function periodoFila(): array
+    {
+        $mes = self::query('competencia');
+        return preg_match('/^20[0-9]{2}-(0[1-9]|1[0-2])$/D', $mes) ? ['competencia' => $mes] : [];
     }
 
     private static function url(string $view, array $args = []): string

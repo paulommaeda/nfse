@@ -2,6 +2,14 @@
 
 Este arquivo registra decisões técnicas por versão. Para retomar o trabalho, identifique a versão instalada no WordPress, leia a entrada correspondente e execute o teste indicado. O manual de operação e o contrato do ERP acompanham o histórico. [Manual do operador](LEIA-ME.md) · [API do ERP](API-ERP.md) · [Instruções para futuras alterações](AGENTS.md)
 
+## 1.2.3 · 15 de dezembro de 2026 · Filtro mensal da fila
+
+A base é a [versão 1.2.2](https://github.com/paulommaeda/nfse/commit/0173bf5a22a9068a994a6f37e9f4a90e4abc9b96). Em **Movimentos**, o campo **Competência** permite selecionar um mês e ano. `Admin::fila()` associa o mês à paginação e aos atalhos de status. `Banco::fila()` consulta desde o primeiro dia do mês até a véspera do mês seguinte, pela data de competência gravada no movimento. Esse intervalo também vale para os contadores de status. O campo em branco permite consultar todos os meses.
+
+**Para reproduzir.** Em uma instalação de teste, abra **Movimentos** com registros de meses distintos. Selecione dezembro, aplique filtros de status e referência, abra a próxima página e confira que a competência selecionada acompanha os resultados. Verifique também um mês sem resultados e o retorno à lista com o campo em branco. Em CI, `tests/filtro-competencia.php` conferiu o intervalo, a virada do ano, os contadores, a paginação e os filtros combinados com SQLite em memória. Também passaram a inspeção de sintaxe e os testes de emissão e de acesso já presentes no repositório. A verificação visual em WordPress ficou pendente.
+
+**Impacto e reversão.** A mudança é de consulta e inclui os registros já cadastrados. O banco dispensa migração. Para reverter, restaure o código da 1.2.2.
+
 ## 1.2.2 · 6 de dezembro de 2026 · Leiaute do endereço atual da SEFIN
 
 Base: [1.2.1 (6e2c883)](https://github.com/paulommaeda/nfse/commit/6e2c883cdc46ac92443f3f9874af3efb5f8f8bc8). O [comunicado oficial de 04/12](https://www.gov.br/nfse/pt-br/noticias/releases-1-2-e-3-da-nota-tecnica-009-entram-em-producao-em-07-de-dezembro) esclareceu que a NT009 v1.02 entraria em produção em novos endereços em 07/12. Durante a convivência, o endereço v1.01 existente segue com a NT004 e o XSD de 09/02/2026. A 1.2.1 trocava a estrutura da DPS pela data de emissão em Brasília, mas mantinha o mesmo endereço de produção. Assim, o teste local poderia aprovar um XML que não correspondia ao XSD do endereço de destino. A data de retirada do endpoint antigo ainda não foi anunciada no comunicado.

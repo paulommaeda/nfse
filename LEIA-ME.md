@@ -1,4 +1,4 @@
-# Portal NFS-e Curitiba 1.2.2
+# Portal NFS-e Curitiba 1.2.3
 
 Plugin independente para receber movimentos de serviços prestados em Curitiba, conferi-los e emitir NFS-e pelo Emissor Nacional. Cada instalação cadastra um CNPJ. As filas de homologação e produção mantêm referências e documentos separados.
 
@@ -37,6 +37,8 @@ Para integrar por código, o filtro `portal_nfse_restringir_pagina` recebe a dec
 Ao ativar a restrição, limpe o cache público de páginas do WordPress e do CDN. URLs de arquivos estáticos podem ser atendidas diretamente pelo servidor. Guarde documentos privados em um armazenamento que exija autorização no download.
 
 ## Planilhas e revisão
+
+Em **Portal NFS-e → Movimentos**, escolha o mês e ano em **Competência** e clique em **Filtrar**. A lista e os contadores de status consideram o mês no ambiente selecionado. Combine a competência com o status e a busca por referência ou chave de acesso. Para listar todos os meses, deixe **Competência** em branco e filtre novamente.
 
 Use a primeira aba **Movimentos** no XLSX. A primeira linha preenchida contém os nomes das colunas do modelo. Colunas opcionais podem ser omitidas. Os limites são 500 movimentos e 5 MB por arquivo. O CSV aceita `;` ou `,`, com aspas em valores que contêm o próprio separador. Use UTF-8. Cole valores nas células com fórmulas antes de importar.
 

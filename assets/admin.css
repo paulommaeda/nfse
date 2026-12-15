@@ -31,7 +31,8 @@
 .nfse-counters a { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-decoration: none; color: var(--nfse-ink); background: #fff; border: 1px solid var(--nfse-line); border-radius: 9px; padding: 14px; }
 .nfse-counters a:hover { border-color: var(--nfse-accent); }
 .nfse-counters strong { font-size: 19px; }
-.nfse-filters { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(155px, 1fr) minmax(170px, 1.4fr) auto; gap: 10px; align-items: end; margin: 15px 0; }
+.nfse-filters { display: grid; grid-template-columns: minmax(112px, 1fr) minmax(128px, 1fr) minmax(140px, 1fr) minmax(165px, 1.4fr) auto; gap: 10px; align-items: end; margin: 15px 0; }
+.nfse-filters input[type="month"] { border: 1px solid #8c8f94; border-radius: 4px; padding: 0 8px; background: #fff; color: #2c3338; }
 .nfse-overflow { overflow: auto; }
 .nfse-overflow .widefat th, .nfse-overflow .widefat td { vertical-align: middle; }
 .nfse-overflow .widefat td small { display: block; color: var(--nfse-muted); margin-top: 3px; }
@@ -52,12 +53,13 @@
 
 @media (max-width: 1020px) {
     .nfse-settings { display: block; }
+    .nfse-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 782px) {
     .nfse-header { padding-top: 12px; }
     .nfse-card { padding: 14px; }
-    .nfse-counters, .nfse-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nfse-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .nfse-overflow .widefat { min-width: 570px; }
 }
 

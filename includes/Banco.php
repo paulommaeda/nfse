@@ -2,6 +2,7 @@
 
 namespace PortalNFSe;
 
+use DateTimeImmutable;
 use RuntimeException;
 
 defined('ABSPATH') || exit;
@@ -158,12 +159,19 @@ final class Banco
         return $fresh;
     }
 
-    public static function fila(string $ambiente, string $estado, string $search, int $page): array
+    public static function fila(string $ambiente, string $estado, string $search, int $page, string $competencia = ''): array
     {
         global $wpdb;
         $table = self::tabela();
-        $where = ' WHERE ambiente = %s';
-        $args = [$ambiente];
+        $escopo = ' WHERE ambiente = %s';
+        $argsEscopo = [$ambiente];
+        if ($competencia !== '') {
+            $inicio = new DateTimeImmutable($competencia . '-01');
+            $escopo .= ' AND competencia >= %s AND competencia < %s';
+            array_push($argsEscopo, $inicio->format('Y-m-d'), $inicio->modify('first day of next month')->format('Y-m-d'));
+        }
+        $where = $escopo;
+        $args = $argsEscopo;
         if (isset(self::STATUS[$estado])) {
             $where .= ' AND estado = %s';
             $args[] = $estado;
@@ -178,7 +186,7 @@ final class Banco
         $page = max(1, min($page, $pages));
         $items = $wpdb->get_results($wpdb->prepare("SELECT id, referencia, origem, estado, competencia, valor, dados, chave FROM $table"
             . $where . ' ORDER BY id DESC LIMIT 25 OFFSET %d', array_merge($args, [($page - 1) * 25])), ARRAY_A);
-        $counts = $wpdb->get_results($wpdb->prepare("SELECT estado, COUNT(*) AS total FROM $table WHERE ambiente = %s GROUP BY estado", $ambiente), OBJECT_K);
+        $counts = $wpdb->get_results($wpdb->prepare("SELECT estado, COUNT(*) AS total FROM $table" . $escopo . ' GROUP BY estado', $argsEscopo), OBJECT_K);
         return ['items' => $items ?: [], 'total' => $total, 'page' => $page, 'pages' => $pages, 'counts' => $counts ?: []];
     }
 
