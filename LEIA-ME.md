@@ -1,4 +1,4 @@
-# Portal NFS-e Curitiba 1.2.2
+# Portal NFS-e Curitiba 1.2.3
 
 Plugin independente para receber movimentos de serviços prestados em Curitiba, conferi-los e emitir NFS-e pelo Emissor Nacional. Cada instalação cadastra um CNPJ. As filas de homologação e produção mantêm referências e documentos separados.
 

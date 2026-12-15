@@ -2,11 +2,11 @@
 
 Este arquivo registra decisões técnicas por versão. Para retomar o trabalho, identifique a versão instalada no WordPress, leia a entrada correspondente e execute o teste indicado. O manual de operação e o contrato do ERP acompanham o histórico. [Manual do operador](LEIA-ME.md) · [API do ERP](API-ERP.md) · [Instruções para futuras alterações](AGENTS.md)
 
-## 15 de dezembro de 2026 · Filtro mensal da fila
+## 1.2.3 · 15 de dezembro de 2026 · Filtro mensal da fila
 
 A base é a [versão 1.2.2](https://github.com/paulommaeda/nfse/commit/0173bf5a22a9068a994a6f37e9f4a90e4abc9b96). Em **Movimentos**, o campo **Competência** permite selecionar um mês e ano. `Admin::fila()` associa o mês à paginação e aos atalhos de status. `Banco::fila()` consulta desde o primeiro dia do mês até a véspera do mês seguinte, pela data de competência gravada no movimento. Esse intervalo também vale para os contadores de status. O campo em branco permite consultar todos os meses.
 
-**Para reproduzir.** Em uma instalação de teste, abra **Movimentos** com registros de meses distintos. Selecione dezembro, aplique filtros de status e referência, abra a próxima página e confira que a competência selecionada acompanha os resultados. Verifique também um mês sem resultados e o retorno à lista com o campo em branco. O teste `tests/filtro-competencia.php` cobre a consulta e seus contadores com um banco SQLite em memória. A verificação em WordPress ficou pendente após a desconexão do ambiente local.
+**Para reproduzir.** Em uma instalação de teste, abra **Movimentos** com registros de meses distintos. Selecione dezembro, aplique filtros de status e referência, abra a próxima página e confira que a competência selecionada acompanha os resultados. Verifique também um mês sem resultados e o retorno à lista com o campo em branco. Em CI, `tests/filtro-competencia.php` conferiu o intervalo, a virada do ano, os contadores, a paginação e os filtros combinados com SQLite em memória. Também passaram a inspeção de sintaxe e os testes de emissão e de acesso já presentes no repositório. A verificação visual em WordPress ficou pendente.
 
 **Impacto e reversão.** A mudança é de consulta e inclui os registros já cadastrados. O banco dispensa migração. Para reverter, restaure o código da 1.2.2.
 

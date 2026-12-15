@@ -1,0 +1,33 @@
+name: Validar filtro por competência
+on:
+  push:
+    branches: [filtro-competencia-validacao]
+    paths: [.github/workflows/validar-filtro-competencia.yml]
+permissions:
+  contents: write
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validar PHP
+        run: |
+          if ! php -r 'exit(extension_loaded("pdo_sqlite") && extension_loaded("dom") ? 0 : 1);'; then
+            sudo apt-get update
+            sudo apt-get install -y php-cli php-sqlite3 php-xml
+          fi
+          git ls-files -z '*.php' | xargs -0 -n 1 php -l
+          php tests/filtro-competencia.php
+          php tests/validacao-dps.php
+          php tests/reenvio-e0008.php
+          php tests/acesso-site.php
+      - name: Construir pacote na branch de validação
+        run: |
+          python3 tools/build-release.py
+          python3 tools/build-release.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- dist/portal-nfse-curitiba-1.2.3.zip update.json
+          git commit -m 'Empacotar Portal NFS-e Curitiba 1.2.3'
+          git push origin HEAD:refs/heads/filtro-competencia-validacao
