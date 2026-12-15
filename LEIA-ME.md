@@ -38,6 +38,8 @@ Ao ativar a restrição, limpe o cache público de páginas do WordPress e do CD
 
 ## Planilhas e revisão
 
+Em **Portal NFS-e → Movimentos**, escolha o mês e ano em **Competência** e clique em **Filtrar**. A lista e os contadores de status consideram o mês no ambiente selecionado. Combine a competência com o status e a busca por referência ou chave de acesso. Para listar todos os meses, deixe **Competência** em branco e filtre novamente.
+
 Use a primeira aba **Movimentos** no XLSX. A primeira linha preenchida contém os nomes das colunas do modelo. Colunas opcionais podem ser omitidas. Os limites são 500 movimentos e 5 MB por arquivo. O CSV aceita `;` ou `,`, com aspas em valores que contêm o próprio separador. Use UTF-8. Cole valores nas células com fórmulas antes de importar.
 
 Use uma referência estável para a mesma operação fiscal, como `ERP-RECEBIMENTO-1532`. Se o movimento puder chegar pelo ERP e pela planilha, mantenha a mesma referência nos dois canais. Uma repetição com os mesmos dados retorna o registro existente. Uma referência repetida com dados diferentes resulta em conflito. Para corrigir a fila, edite o movimento existente em **Movimentos** enquanto estiver em revisão ou rejeitado. Documentos e códigos devem estar em formato texto na planilha para preservar zeros à esquerda. Não envie planilhas que já tenham sido emitidas por outro sistema como se fossem movimentos novos.
