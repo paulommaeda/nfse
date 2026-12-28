@@ -2,6 +2,16 @@
 
 Este arquivo registra decisões técnicas por versão. Para retomar o trabalho, identifique a versão instalada no WordPress, leia a entrada correspondente e execute o teste indicado. O manual de operação e o contrato do ERP acompanham o histórico. [Manual do operador](LEIA-ME.md) · [API do ERP](API-ERP.md) · [Instruções para futuras alterações](AGENTS.md)
 
+## 1.2.5 · 28 de dezembro de 2026 · Margem de reenvio para E0008
+
+A base é a [1.2.4](https://github.com/paulommaeda/nfse/commit/89a7b4e1e918c171d257b49fb6a10d5aa84c1562). Em produção, numa emissão de 28/12 com competência de dezembro, a DPS registrou 10h05min51s e a SEFIN retornou processamento às 10h05min42,7848102s, ambos em UTC−03:00. A diferença observada foi de aproximadamente 8,22 segundos, superior à espera de cinco segundos da versão anterior. Os horários mostram a diferença no momento da rejeição. A origem da divergência depende da conferência dos relógios. O Anexo I do [Portal Nacional da NFS-e](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual) descreve a regra E0008.
+
+`Emissao::emitir()` aumenta para até 20 segundos a espera no reenvio manual de movimentos rejeitados por E0008. Perto da meia-noite, a espera é limitada a um segundo antes da virada. Depois da consulta da DPS existente, a geração usa o horário atual em `America/Sao_Paulo`. A espera ocorre após gravar o XML assinado e antes da transmissão. O mesmo número, série, identificador e competência são usados. O leiaute de produção empregado pelo plugin segue o XSD `20260209` no endpoint 1.01. Homologação usa `20261124`.
+
+**Verificação.** Em PHP 8.4.14, passaram a inspeção de sintaxe e os testes `reenvio-e0008.php`, `validacao-dps.php`, `filtro-competencia.php` e `acesso-site.php`. O fluxo simulado verifica a espera de 20 segundos, a redução até a virada de dia, a consulta anterior à transmissão, a consulta inconclusiva e os casos de outras rejeições. O teste fiscal usa certificado temporário, XSDs locais e a adaptação descartável de leitura registrada na 1.2.0. A validação da nova tentativa depende da SEFIN em produção.
+
+**Atualização e reversão.** Instale a 1.2.5 pelo atualizador do WordPress e valide o reenvio de um movimento E0008 na fila. Uma fila em lote pode levar até 20 segundos adicionais por movimento com E0008 anterior. Em caso de persistência, use os horários exibidos no detalhe para pedir à hospedagem que verifique a sincronização do relógio do servidor. O código pode ser revertido pelo pacote 1.2.4 e dispensa migração de dados.
+
 ## 1.2.4 · 28 de dezembro de 2026 · Marcação para emissão por planilha
 
 A base é a [versão 1.2.3](https://github.com/paulommaeda/nfse/commit/afa098f407bc66fadc016053fb98ae8b88d24dd2). A fila permitia marcar manualmente os movimentos da página. A nova tela **Marcar para emissão** recebe a coluna **Referência** da planilha de conciliação e vincula os registros existentes à seleção de trabalho.

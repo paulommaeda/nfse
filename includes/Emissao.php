@@ -9,6 +9,8 @@ defined('ABSPATH') || exit;
 
 final class Emissao
 {
+    private const ESPERA_REENVIO_E0008 = 20;
+
     public static function validarXml(array $row): void
     {
         if (!in_array($row['estado'], ['revisao', 'rejeitado'], true)) {
@@ -55,9 +57,14 @@ final class Emissao
             }
             $xml = $client->dps($row, $config, Banco::dados($row));
             $row = Banco::transicao($row, ['xml_dps' => $xml, 'hash_envio' => hash('sha256', $row['dados'])]);
-            if ($aguardarHorario && Config::agora()->format('H:i:s') < '23:59:54') {
-                // Dá margem a pequenas diferenças entre relógios. Mantém a exceção da 1.2.1 junto à meia-noite.
-                sleep(5);
+            if ($aguardarHorario) {
+                $agora = Config::agora();
+                $ateMeiaNoite = $agora->modify('tomorrow')->getTimestamp() - $agora->getTimestamp();
+                $espera = min(self::ESPERA_REENVIO_E0008, $ateMeiaNoite - 1);
+                if ($espera > 0) {
+                    // A DPS já está assinada com o horário em que foi gerada.
+                    sleep($espera);
+                }
             }
             $emTransmissao = true;
             $res = $client->enviar($xml);

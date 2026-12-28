@@ -390,7 +390,7 @@ final class Admin
                             <p>Horário de emissão enviado na DPS (<code>dhEmi</code>) <code><?php echo esc_html($horarioDps); ?></code></p>
                         <?php endif; ?>
                         <?php if ($row['estado'] === 'rejeitado'): ?>
-                            <p>Use <strong>Emitir NFS-e</strong> neste movimento para tentar novamente com a mesma DPS. Se o E0008 persistir, solicite à hospedagem a conferência do relógio do servidor.</p>
+                            <p>Use <strong>Emitir NFS-e</strong> neste movimento para tentar novamente com a mesma DPS. O reenvio aguarda até 20 segundos antes de transmitir. Se o E0008 persistir, peça à hospedagem para verificar a sincronização do relógio do servidor.</p>
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>

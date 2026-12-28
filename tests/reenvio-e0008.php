@@ -62,9 +62,11 @@ $consulta = ['consulta', 'DPS-ficticia'];
 $gera = ['gera', 'DPS-ficticia', '42', '7', '2026-11-01'];
 
 foreach ([
-    ['E0008 anterior', 404, Sefin::ERRO, '15:00:00', [$consulta, $gera, ['espera', 5], ['envia'], $consulta], 'rejeitado'],
+    ['E0008 anterior', 404, Sefin::ERRO, '15:00:00', [$consulta, $gera, ['espera', 20], ['envia'], $consulta], 'rejeitado'],
     ['outro erro anterior', 404, 'Outra rejeição', '15:00:00', [$consulta, $gera, ['envia'], $consulta], 'rejeitado'],
-    ['virada do dia', 404, Sefin::ERRO, '23:59:58', [$consulta, $gera, ['envia'], $consulta], 'rejeitado'],
+    ['espera integral antes da meia-noite', 404, Sefin::ERRO, '23:59:39', [$consulta, $gera, ['espera', 20], ['envia'], $consulta], 'rejeitado'],
+    ['espera reduzida antes da meia-noite', 404, Sefin::ERRO, '23:59:40', [$consulta, $gera, ['espera', 19], ['envia'], $consulta], 'rejeitado'],
+    ['último segundo do dia', 404, Sefin::ERRO, '23:59:59', [$consulta, $gera, ['envia'], $consulta], 'rejeitado'],
     ['consulta inconclusiva', 500, Sefin::ERRO, '15:00:00', [$consulta], 'verificar'],
 ] as [$cenario, $http, $anterior, $hora, $passos, $estado]) {
     Config::$hora = '2026-12-02T' . $hora . '-03:00';
