@@ -32,7 +32,9 @@
 .nfse-counters a:hover { border-color: var(--nfse-accent); }
 .nfse-counters strong { font-size: 19px; }
 .nfse-filters { display: grid; grid-template-columns: minmax(112px, 1fr) minmax(128px, 1fr) minmax(140px, 1fr) minmax(165px, 1.4fr) auto; gap: 10px; align-items: end; margin: 15px 0; }
-.nfse-filters input[type="month"] { border: 1px solid #8c8f94; border-radius: 4px; padding: 0 8px; background: #fff; color: #2c3338; }
+.nfse-field input[type="month"] { border: 1px solid #8c8f94; border-radius: 4px; padding: 0 8px; background: #fff; color: #2c3338; }
+.nfse-filter-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.nfse-filter-actions label { white-space: nowrap; }
 .nfse-overflow { overflow: auto; }
 .nfse-overflow .widefat th, .nfse-overflow .widefat td { vertical-align: middle; }
 .nfse-overflow .widefat td small { display: block; color: var(--nfse-muted); margin-top: 3px; }

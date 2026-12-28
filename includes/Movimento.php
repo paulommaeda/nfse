@@ -48,7 +48,7 @@ final class Movimento
         foreach (self::CAMPOS as $campo => $label) {
             $out[$campo] = self::texto($data[$campo] ?? '', self::LIMITES[$campo] ?? 150, $label, in_array($campo, self::OBRIGATORIOS, true));
         }
-        $out['referencia'] = self::opcao($out['referencia'], '/^[a-z0-9][a-z0-9._:\-]{0,99}$/iD', 'Referência externa');
+        $out['referencia'] = self::referencia($out['referencia']);
         $out['competencia'] = self::data($out['competencia']);
         $out['tomador_documento'] = self::documento($out['tomador_documento']);
         $out['valor'] = self::decimal($out['valor'], 15, 'Valor do serviço');
@@ -134,6 +134,11 @@ final class Movimento
         $data[$cep] = self::opcao(str_replace('-', '', $data[$cep]), '/^[0-9]{8}$/D', self::CAMPOS[$cep] . ' (8 dígitos)');
     }
 
+    public static function referencia(string $value): string
+    {
+        return self::opcao($value, '/^[a-z0-9][a-z0-9._:\-]{0,99}$/iD', 'Referência externa');
+    }
+
     public static function texto(mixed $value, int $max, string $label, bool $required = true): string
     {
         if (!is_string($value) && !is_int($value) && !is_float($value)) {
@@ -192,7 +197,7 @@ final class Movimento
         throw new RuntimeException('CPF ou CNPJ inválido. Preserve os zeros à esquerda na planilha.');
     }
 
-    private static function data(string $value): string
+    public static function data(string $value): string
     {
         if (preg_match('~^(\d{2})/(\d{2})/(\d{4})$~D', $value, $m)) {
             $value = $m[3] . '-' . $m[2] . '-' . $m[1];

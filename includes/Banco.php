@@ -14,7 +14,8 @@ final class Banco
         'rejeitado' => 'Rejeitado', 'emitido' => 'Emitido', 'cancelando' => 'Cancelando',
         'verificar_cancelamento' => 'Consultar cancelamento', 'cancelado' => 'Cancelado',
     ];
-    private const DB_VERSION = '1';
+    private const DB_VERSION = '2';
+    public const ESTADOS_EMISSAO = ['revisao', 'rejeitado'];
 
     private static function tabela(): string
     {
@@ -37,6 +38,7 @@ final class Banco
             import_hash char(64) NOT NULL,
             origem varchar(8) NOT NULL,
             estado varchar(28) NOT NULL,
+            marcado_para_emissao tinyint unsigned NOT NULL DEFAULT 0,
             dados longtext NOT NULL,
             competencia date NOT NULL,
             valor decimal(17,2) NOT NULL,
@@ -61,7 +63,14 @@ final class Banco
             UNIQUE KEY dps (ambiente,dps_id),
             KEY fila (ambiente,estado,id)
         ) $collate;");
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table) {
+        $previous = $wpdb->suppress_errors(true);
+        try {
+            $pronto = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table
+                && $wpdb->query("SELECT marcado_para_emissao FROM $table LIMIT 0") !== false;
+        } finally {
+            $wpdb->suppress_errors($previous);
+        }
+        if ($pronto) {
             update_option('portal_nfse_curitiba_db', self::DB_VERSION, false);
         }
     }
@@ -96,6 +105,38 @@ final class Banco
         global $wpdb;
         return $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::tabela() . ' WHERE ambiente = %s AND cnpj = %s AND ref_hash = %s',
             $ambiente, $cnpj, hash('sha256', strtolower($ref))), ARRAY_A);
+    }
+
+    public static function movimentosParaMarcacao(string $ambiente, string $cnpj, array $referencias): array
+    {
+        if (!$referencias) {
+            return [];
+        }
+        global $wpdb;
+        $hashes = array_map(static fn(string $ref): string => hash('sha256', strtolower($ref)), $referencias);
+        $in = implode(', ', array_fill(0, count($hashes), '%s'));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT id, referencia, competencia, estado, revisao, marcado_para_emissao FROM ' . self::tabela()
+            . " WHERE ambiente = %s AND cnpj = %s AND ref_hash IN ($in)",
+            array_merge([$ambiente, $cnpj], $hashes)
+        ), ARRAY_A);
+        if ($wpdb->last_error || !is_array($rows)) {
+            throw new RuntimeException('Não foi possível consultar os movimentos para marcação.');
+        }
+        $result = [];
+        foreach ($rows as $row) {
+            $result[strtolower($row['referencia'])] = $row;
+        }
+        return $result;
+    }
+
+    public static function atualizarMarcacao(array $row, bool $marcar): bool
+    {
+        global $wpdb;
+        return $wpdb->update(self::tabela(), ['marcado_para_emissao' => (int) $marcar], [
+            'id' => (int) $row['id'], 'estado' => $row['estado'], 'revisao' => (int) $row['revisao'],
+            'marcado_para_emissao' => (int) !$marcar,
+        ]) === 1;
     }
 
     public static function importar(array $data, string $ambiente, string $cnpj, string $origem): array
@@ -137,10 +178,14 @@ final class Banco
         if (!in_array($row['estado'], ['revisao', 'rejeitado'], true) || $data['referencia'] !== $row['referencia']) {
             throw new RuntimeException('O movimento precisa estar em revisão ou rejeitado para ser editado.');
         }
-        self::transicao($row, [
+        $changes = [
             'dados' => self::json($data), 'competencia' => $data['competencia'], 'valor' => $data['valor'],
             'estado' => 'revisao', 'mensagem' => null,
-        ]);
+        ];
+        if ($data['competencia'] !== $row['competencia']) {
+            $changes['marcado_para_emissao'] = 0;
+        }
+        self::transicao($row, $changes);
     }
 
     public static function transicao(array $row, array $changes): array
@@ -159,7 +204,7 @@ final class Banco
         return $fresh;
     }
 
-    public static function fila(string $ambiente, string $estado, string $search, int $page, string $competencia = ''): array
+    public static function fila(string $ambiente, string $estado, string $search, int $page, string $competencia = '', ?string $cnpjMarcado = null): array
     {
         global $wpdb;
         $table = self::tabela();
@@ -169,6 +214,10 @@ final class Banco
             $inicio = new DateTimeImmutable($competencia . '-01');
             $escopo .= ' AND competencia >= %s AND competencia < %s';
             array_push($argsEscopo, $inicio->format('Y-m-d'), $inicio->modify('first day of next month')->format('Y-m-d'));
+        }
+        if ($cnpjMarcado !== null) {
+            $escopo .= ' AND cnpj = %s AND marcado_para_emissao = 1 AND estado IN (%s, %s)';
+            array_push($argsEscopo, $cnpjMarcado, ...self::ESTADOS_EMISSAO);
         }
         $where = $escopo;
         $args = $argsEscopo;

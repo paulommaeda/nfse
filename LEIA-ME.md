@@ -1,4 +1,4 @@
-# Portal NFS-e Curitiba 1.2.3
+# Portal NFS-e Curitiba 1.2.4
 
 Plugin independente para receber movimentos de serviços prestados em Curitiba, conferi-los e emitir NFS-e pelo Emissor Nacional. Cada instalação cadastra um CNPJ. As filas de homologação e produção mantêm referências e documentos separados.
 
@@ -45,6 +45,12 @@ Use a primeira aba **Movimentos** no XLSX. A primeira linha preenchida contém o
 Use uma referência estável para a mesma operação fiscal, como `ERP-RECEBIMENTO-1532`. Se o movimento puder chegar pelo ERP e pela planilha, mantenha a mesma referência nos dois canais. Uma repetição com os mesmos dados retorna o registro existente. Uma referência repetida com dados diferentes resulta em conflito. Para corrigir a fila, edite o movimento existente em **Movimentos** enquanto estiver em revisão ou rejeitado. Documentos e códigos devem estar em formato texto na planilha para preservar zeros à esquerda. Não envie planilhas que já tenham sido emitidas por outro sistema como se fossem movimentos novos.
 
 Para mensalidades com responsável e aluno distintos, informe o responsável em `tomador_documento` e `tomador_nome`. Informe o CPF e o nome do aluno em `destinatario_documento` e `destinatario_nome`. Endereço, telefone e e-mail podem ser informados com o prefixo `destinatario_`. Se informar endereço, preencha município IBGE, CEP, logradouro, número e bairro. Quando o próprio tomador for o destinatário, deixe as colunas de destinatário em branco. O leiaute usado no endereço atual de produção exige o grupo IBS/CBS para identificar o destinatário separado.
+
+### Marcar movimentos para emissão por planilha
+
+1. Em **Portal NFS-e → Marcar para emissão**, escolha o ambiente e a competência. Envie a planilha de conciliação XLSX ou um CSV com a coluna **Referência**. A primeira aba do XLSX deve trazer esse cabeçalho na primeira linha preenchida. Se houver uma coluna **Competência**, os valores devem coincidir com o mês escolhido. Use as referências já cadastradas no portal.
+2. Clique em **Importar e marcar** e confira o resultado por linha. A importação apenas marca movimentos existentes, em revisão ou rejeitados, do emissor selecionado. Referências ausentes ou de outro mês aparecem como pendências. Movimentos emitidos, em consulta ou em outros estados aparecem como ignorados. Uma importação adicional acrescenta marcações à fila.
+3. Abra **Ver movimentos a emitir**. O filtro **A emitir** combina com ambiente, competência, status e busca. Confira os movimentos e marque as caixas da página antes de clicar em **Emitir selecionados**. Após a autorização, o movimento sai do filtro. Para retirar uma marca manualmente, abra o movimento e clique em **Retirar marcação**.
 
 ### Conferir um movimento que falhou na validação do XML
 

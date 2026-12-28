@@ -45,7 +45,8 @@ final class Admin
     {
         self::permissao();
         $view = sanitize_key(self::query('view'));
-        $tabs = ['fila' => 'Movimentos', 'importar' => 'Importar planilha', 'config' => 'Configurações', 'integracao' => 'API do ERP', 'acesso' => 'Acesso do site'];
+        $tabs = ['fila' => 'Movimentos', 'importar' => 'Importar planilha', 'marcacao' => 'Marcar para emissão',
+            'config' => 'Configurações', 'integracao' => 'API do ERP', 'acesso' => 'Acesso do site'];
         $view = isset($tabs[$view]) ? $view : 'fila';
         $config = Config::atual();
         $message = self::lerMensagem();
@@ -73,6 +74,7 @@ final class Admin
             match ($view) {
                 'config' => self::configuracoes($config),
                 'importar' => self::importacao($config, $message['linhas'] ?? []),
+                'marcacao' => self::marcacao($config, $message),
                 'integracao' => self::integracao(),
                 'acesso' => self::acessoSite(),
                 default => self::query('movimento') !== '' ? self::detalhe(absint(self::query('movimento')), $config) : self::fila($config),
@@ -186,9 +188,43 @@ final class Admin
                 <?php submit_button('Importar para revisão', 'primary', 'submit', true, $config['cnpj'] ? [] : ['disabled' => 'disabled']); ?>
             </form>
         </section>
+        <?php self::resultadoImportacao($linhas, 'Resultado da importação');
+    }
+
+    private static function marcacao(array $config, array $message): void
+    {
+        $filtros = $message['filtros'] ?? [];
+        $env = $filtros['ambiente'] ?? self::query('ambiente');
+        $env = in_array($env, ['producao', 'homologacao'], true) ? $env : $config['ambiente'];
+        $mes = $filtros['competencia'] ?? self::periodoFila()['competencia'] ?? Config::agora()->format('Y-m');
+        ?>
+        <section class="nfse-card">
+            <h2>Marcar movimentos para emissão</h2>
+            <p>Envie a planilha de conciliação ou um arquivo com a coluna <strong>Referência</strong>. O portal procura as referências entre os movimentos existentes do ambiente e da competência selecionados.</p>
+            <p>A marcação prepara a fila. Para transmitir, use <strong>Emitir selecionados</strong> em Movimentos.</p>
+            <?php self::form('marcacao', 0, true); ?>
+                <div class="nfse-fields">
+                    <?php self::select('ambiente', 'Ambiente', $env, ['homologacao' => 'Homologação', 'producao' => 'Produção'], true); ?>
+                    <label class="nfse-field">Competência
+                        <input type="month" name="competencia" value="<?php echo esc_attr($mes); ?>" placeholder="AAAA-MM" pattern="20[0-9]{2}-(0[1-9]|1[0-2])" required>
+                    </label>
+                    <label class="nfse-field nfse-wide">Planilha de referências <input type="file" name="planilha" accept=".xlsx,.csv" required></label>
+                </div>
+                <?php submit_button('Importar e marcar', 'primary', 'submit', true, $config['cnpj'] ? [] : ['disabled' => 'disabled']); ?>
+            </form>
+            <?php if ($filtros): ?>
+                <a class="button" href="<?php echo esc_url(self::url('fila', $filtros + ['a_emitir' => '1'])); ?>">Ver movimentos a emitir</a>
+            <?php endif; ?>
+        </section>
+        <?php self::resultadoImportacao($message['linhas'] ?? [], 'Resultado da marcação');
+    }
+
+    private static function resultadoImportacao(array $linhas, string $titulo): void
+    {
+        ?>
         <?php if ($linhas): ?>
             <section class="nfse-card">
-                <h2>Resultado da importação</h2>
+                <h2><?php echo esc_html($titulo); ?></h2>
                 <div class="nfse-overflow"><table class="widefat striped">
                     <thead><tr><th>Linha</th><th>Referência</th><th>Resultado</th></tr></thead>
                     <tbody><?php foreach ($linhas as $item): ?>
@@ -238,28 +274,39 @@ final class Admin
         $env = in_array($selected, ['homologacao', 'producao'], true) ? $selected : $config['ambiente'];
         $status = sanitize_key(self::query('estado'));
         $search = sanitize_text_field(self::query('busca'));
-        $periodo = self::periodoFila();
-        $data = Banco::fila($env, $status, substr($search, 0, 150), max(1, absint(self::query('pagina'))), $periodo['competencia'] ?? '');
+        $contexto = self::contextoFila();
+        $aEmitir = isset($contexto['a_emitir']);
+        $data = Banco::fila($env, $status, substr($search, 0, 150), max(1, absint(self::query('pagina'))),
+            $contexto['competencia'] ?? '', $aEmitir ? $config['cnpj'] : null);
         $canEmit = $env === $config['ambiente'] && ($env === 'homologacao' || $config['producao']);
         ?>
         <div class="nfse-counters">
             <?php foreach (['revisao' => 'Em revisão', 'emitido' => 'Emitidos', 'rejeitado' => 'Rejeitados', 'verificar' => 'Consultar SEFIN'] as $key => $label): ?>
-                <a href="<?php echo esc_url(self::url('fila', ['ambiente' => $env, 'estado' => $key] + $periodo)); ?>">
+                <a href="<?php echo esc_url(self::url('fila', ['ambiente' => $env, 'estado' => $key] + $contexto)); ?>">
                     <span><?php echo esc_html($label); ?></span><strong><?php echo esc_html(number_format_i18n((int) ($data['counts'][$key]->total ?? 0))); ?></strong>
                 </a>
             <?php endforeach; ?>
         </div>
         <section class="nfse-card">
-            <div class="nfse-card-header"><h2>Fila de movimentos</h2><a class="button button-primary" href="<?php echo esc_url(self::url('importar')); ?>">Importar planilha</a></div>
+            <div class="nfse-card-header">
+                <h2>Fila de movimentos</h2>
+                <div class="nfse-actions">
+                    <a class="button" href="<?php echo esc_url(self::url('marcacao', ['ambiente' => $env] + self::periodoFila())); ?>">Marcar para emissão</a>
+                    <a class="button button-primary" href="<?php echo esc_url(self::url('importar')); ?>">Importar planilha</a>
+                </div>
+            </div>
             <form method="get" class="nfse-filters">
                 <input type="hidden" name="page" value="<?php echo esc_attr(self::SLUG); ?>">
                 <?php self::select('ambiente', 'Ambiente', $env, ['homologacao' => 'Homologação', 'producao' => 'Produção']); ?>
                 <?php self::select('estado', 'Status', $status, ['' => 'Todos os status'] + Banco::STATUS); ?>
                 <label class="nfse-field">Competência
-                    <input type="month" name="competencia" value="<?php echo esc_attr($periodo['competencia'] ?? ''); ?>" placeholder="AAAA-MM" pattern="20[0-9]{2}-(0[1-9]|1[0-2])">
+                    <input type="month" name="competencia" value="<?php echo esc_attr($contexto['competencia'] ?? ''); ?>" placeholder="AAAA-MM" pattern="20[0-9]{2}-(0[1-9]|1[0-2])">
                 </label>
                 <?php self::campo('busca', 'Referência ou chave de acesso', $search, false, 100, 'search'); ?>
-                <button class="button">Filtrar</button>
+                <div class="nfse-filter-actions">
+                    <label><input type="checkbox" name="a_emitir" value="1" <?php checked($aEmitir); ?>> A emitir</label>
+                    <button class="button">Filtrar</button>
+                </div>
             </form>
             <?php if (!$data['items']): ?>
                 <p class="nfse-empty">Nenhum movimento para os filtros selecionados.</p>
@@ -273,7 +320,7 @@ final class Admin
                             <?php if ($canEmit): ?><th class="nfse-checkbox"><input type="checkbox" id="nfse-check-all" aria-label="Selecionar todos os movimentos desta página"></th><?php endif; ?>
                             <th>Referência / Tomador</th><th>Competência</th><th>Valor</th><th>Origem</th><th>Status</th><th></th>
                         </tr></thead><tbody>
-                        <?php foreach ($data['items'] as $row): $move = Banco::dados($row); $url = self::url('fila', ['movimento' => $row['id']] + $periodo); ?>
+                        <?php foreach ($data['items'] as $row): $move = Banco::dados($row); $url = self::url('fila', ['movimento' => $row['id']] + $contexto); ?>
                             <tr data-row="<?php echo esc_attr($row['id']); ?>">
                                 <?php if ($canEmit): ?><td><?php if (in_array($row['estado'], ['revisao', 'rejeitado'], true)): ?>
                                     <input class="nfse-check" type="checkbox" value="<?php echo esc_attr($row['id']); ?>" aria-label="<?php echo esc_attr('Selecionar ' . $row['referencia']); ?>">
@@ -289,7 +336,7 @@ final class Admin
                 </div>
                 <?php if ($data['pages'] > 1): ?>
                     <p class="nfse-pagination">
-                        <?php $args = ['ambiente' => $env, 'estado' => $status, 'busca' => $search] + $periodo; ?>
+                        <?php $args = ['ambiente' => $env, 'estado' => $status, 'busca' => $search] + $contexto; ?>
                         <?php if ($data['page'] > 1): ?><a class="button" href="<?php echo esc_url(self::url('fila', $args + ['pagina' => $data['page'] - 1])); ?>">Anterior</a><?php endif; ?>
                         <span>Página <?php echo esc_html($data['page']); ?> de <?php echo esc_html($data['pages']); ?></span>
                         <?php if ($data['page'] < $data['pages']): ?><a class="button" href="<?php echo esc_url(self::url('fila', $args + ['pagina' => $data['page'] + 1])); ?>">Próxima</a><?php endif; ?>
@@ -311,7 +358,7 @@ final class Admin
         $env = $row['ambiente'];
         $canEmit = $env === $config['ambiente'] && ($env === 'homologacao' || $config['producao']);
         ?>
-        <p><a href="<?php echo esc_url(self::url('fila', ['ambiente' => $env] + self::periodoFila())); ?>">← Voltar aos movimentos</a></p>
+        <p><a href="<?php echo esc_url(self::url('fila', ['ambiente' => $env] + self::contextoFila())); ?>">← Voltar aos movimentos</a></p>
         <div class="nfse-detail">
             <section class="nfse-card">
                 <div class="nfse-card-header"><h2><?php echo esc_html($row['referencia']); ?></h2><?php self::statusBadge($row['estado']); ?></div>
@@ -333,6 +380,9 @@ final class Admin
                     <div class="nfse-wide"><dt>Descrição</dt><dd><?php echo esc_html($move['descricao']); ?></dd></div>
                 </dl>
                 <?php if ($row['mensagem']): ?><p class="nfse-feedback"><?php echo esc_html($row['mensagem']); ?></p><?php endif; ?>
+                <?php if (!empty($row['marcado_para_emissao']) && in_array($row['estado'], Banco::ESTADOS_EMISSAO, true)): ?>
+                    <p><span class="nfse-badge">Marcado para emissão</span></p>
+                <?php endif; ?>
                 <?php if (Sefin::rejeitouDataEmissao($row['mensagem'])): ?>
                     <?php $horarioDps = Sefin::horarioDps($row['xml_dps']); ?>
                     <div class="nfse-feedback">
@@ -345,6 +395,14 @@ final class Admin
                     </div>
                 <?php endif; ?>
                 <div class="nfse-actions">
+                    <?php if (!empty($row['marcado_para_emissao']) && in_array($row['estado'], Banco::ESTADOS_EMISSAO, true)): ?>
+                        <?php self::form('desmarcar', $id); ?>
+                            <?php foreach (self::contextoFila() as $campo => $valor): ?>
+                                <input type="hidden" name="<?php echo esc_attr($campo); ?>" value="<?php echo esc_attr($valor); ?>">
+                            <?php endforeach; ?>
+                            <button class="button">Retirar marcação</button>
+                        </form>
+                    <?php endif; ?>
                     <?php if (in_array($row['estado'], ['revisao', 'rejeitado'], true)): ?>
                         <?php self::form('validar_xml', $id); ?><button class="button">Validar XML sem emitir</button></form>
                     <?php endif; ?>
@@ -418,13 +476,14 @@ final class Admin
         $id = absint(self::param('id'));
         $view = match ($op) {
             'config', 'certificado', 'testar' => 'config',
-            'importar', 'acesso' => $op,
+            'importar', 'marcacao', 'acesso' => $op,
             default => 'fila',
         };
         try {
             $message = match ($op) {
                 'config' => self::salvarConfig(), 'certificado' => self::salvarCertificado(),
                 'testar' => self::testar(), 'importar' => self::processarImportacao(),
+                'marcacao' => self::processarMarcacao(),
                 'acesso' => self::salvarAcesso(),
                 default => self::acaoMovimento($op, $id),
             };
@@ -432,6 +491,15 @@ final class Admin
             $message = ['erro' => true, 'texto' => self::erro($e)];
         }
         $args = $id ? ['movimento' => $id] : [];
+        if ($op === 'desmarcar') {
+            $mes = self::param('competencia');
+            if (self::mesValido($mes)) {
+                $args['competencia'] = $mes;
+            }
+            if (self::param('a_emitir') === '1') {
+                $args['a_emitir'] = '1';
+            }
+        }
         $token = bin2hex(random_bytes(8));
         set_transient('portal_nfse_msg_' . get_current_user_id() . '_' . $token, $message, 5 * MINUTE_IN_SECONDS);
         wp_safe_redirect(self::url($view, $args + ['aviso' => $token]));
@@ -475,6 +543,12 @@ final class Admin
             Emissao::validarXml($row);
             $ambiente = $row['ambiente'] === 'producao' ? 'produção' : 'homologação';
             return ['texto' => "O XML dos dados salvos passou na validação local de $ambiente."];
+        }
+        if ($op === 'desmarcar') {
+            if (!empty($row['marcado_para_emissao']) && !Banco::atualizarMarcacao($row, false)) {
+                throw new RuntimeException('A marcação mudou. Atualize a página antes de tentar novamente.');
+            }
+            return ['texto' => 'Movimento retirado da seleção para emissão.'];
         }
         if ($op === 'editar') {
             if ((string) self::param('revisao') !== (string) $row['revisao']) {
@@ -570,6 +644,26 @@ final class Admin
             $summary['criado'], $summary['ja_existia'], $summary['conflito'], $summary['erro'])];
     }
 
+    private static function processarMarcacao(): array
+    {
+        $env = Config::ambiente(self::param('ambiente'));
+        $config = Config::emissor($env, false);
+        $mes = self::param('competencia');
+        if (!self::mesValido($mes)) {
+            throw new RuntimeException('Selecione a competência para marcar os movimentos.');
+        }
+        $file = self::arquivo('planilha');
+        $registros = Planilha::carregar($file['tmp_name'], $file['name'], marcacao: true);
+        $res = Marcacao::importar($registros, $env, $config['cnpj'], $mes);
+        $total = $res['contagem'];
+        return [
+            'erro' => $total['pendencia'] > 0, 'linhas' => $res['linhas'],
+            'filtros' => ['ambiente' => $env, 'competencia' => $mes],
+            'texto' => sprintf('Marcados para emissão (%d). Já marcados (%d). Ignorados (%d). Pendências (%d).',
+                $total['marcado'], $total['ja_marcado'], $total['ignorado'], $total['pendencia']),
+        ];
+    }
+
     private static function arquivo(string $campo): array
     {
         $file = $_FILES[$campo] ?? [];
@@ -634,7 +728,17 @@ final class Admin
     private static function periodoFila(): array
     {
         $mes = self::query('competencia');
-        return preg_match('/^20[0-9]{2}-(0[1-9]|1[0-2])$/D', $mes) ? ['competencia' => $mes] : [];
+        return self::mesValido($mes) ? ['competencia' => $mes] : [];
+    }
+
+    private static function mesValido(mixed $mes): bool
+    {
+        return is_string($mes) && preg_match('/^20[0-9]{2}-(0[1-9]|1[0-2])$/D', $mes) === 1;
+    }
+
+    private static function contextoFila(): array
+    {
+        return self::periodoFila() + (self::query('a_emitir') === '1' ? ['a_emitir' => '1'] : []);
     }
 
     private static function url(string $view, array $args = []): string

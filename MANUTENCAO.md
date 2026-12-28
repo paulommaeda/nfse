@@ -2,6 +2,18 @@
 
 Este arquivo registra decisões técnicas por versão. Para retomar o trabalho, identifique a versão instalada no WordPress, leia a entrada correspondente e execute o teste indicado. O manual de operação e o contrato do ERP acompanham o histórico. [Manual do operador](LEIA-ME.md) · [API do ERP](API-ERP.md) · [Instruções para futuras alterações](AGENTS.md)
 
+## 1.2.4 · 28 de dezembro de 2026 · Marcação para emissão por planilha
+
+A base é a [versão 1.2.3](https://github.com/paulommaeda/nfse/commit/afa098f407bc66fadc016053fb98ae8b88d24dd2). A fila permitia marcar manualmente os movimentos da página. A nova tela **Marcar para emissão** recebe a coluna **Referência** da planilha de conciliação e vincula os registros existentes à seleção de trabalho.
+
+`Planilha::carregar()` ganha o modo de marcação, que usa Referência e Competência na primeira aba e reconhece cabeçalhos acentuados e a data do Excel. O leitor XLSX usa os namespaces de Open XML explicitamente, inclusive em arquivos que identificam seus elementos com prefixo. `Marcacao::importar()` confere competência, emissor, ambiente, referências repetidas e status. `Banco::atualizarMarcacao()` grava somente a marca e condiciona a gravação à revisão e ao estado consultados. A opção **A emitir** em `Admin::fila()` filtra por marca e inclui movimentos em revisão ou rejeitados. A importação permite até 500 linhas de dados por arquivo e soma as marcas válidas às já existentes. A confirmação de transmissão segue pelo comando da fila.
+
+**Para reproduzir.** Em homologação, importe uma lista com uma referência em revisão, outra emitida, uma ausente e uma de outro mês. Confira a tela de resultado, abra **Ver movimentos a emitir** e valide a combinação com busca, status e competência. Importe o mesmo arquivo novamente e confira a indicação de que a referência já estava marcada. Use **Retirar marcação** no detalhe para removê-la. A edição da competência do movimento também remove a marcação.
+
+**Verificação.** Com PHP 8.4.14, passaram a inspeção de sintaxe e os testes `filtro-competencia.php`, `validacao-dps.php`, `reenvio-e0008.php` e `acesso-site.php`. Em WordPress 7.1.5 local com SQLite, foi verificada a migração da tabela v1 para v2 e, com dados fictícios, o fluxo HTTP de login, upload, filtro, paginação, retirada de marca e rejeição de nonce inválido. A planilha de conciliação foi lida localmente e retornou as 274 referências únicas da primeira aba. A verificação fiscal usou os XSDs distribuídos e as simulações dos testes existentes, sem transmissão.
+
+**Impacto, atualização e reversão.** A instalação da 1.2.4 acrescenta `marcado_para_emissao` na tabela de movimentos, com padrão desligado, usando o mecanismo de migração do WordPress. A marca é administrativa. O contrato do ERP, o processamento da DPS e a validação fiscal permanecem como definidos na 1.2.3. Em caso de reversão, reinstale o ZIP 1.2.3 sobre a mesma pasta. A versão anterior ignora a coluna adicional.
+
 ## 1.2.3 · 15 de dezembro de 2026 · Filtro mensal da fila
 
 A base é a [versão 1.2.2](https://github.com/paulommaeda/nfse/commit/0173bf5a22a9068a994a6f37e9f4a90e4abc9b96). Em **Movimentos**, o campo **Competência** permite selecionar um mês e ano. `Admin::fila()` associa o mês à paginação e aos atalhos de status. `Banco::fila()` consulta desde o primeiro dia do mês até a véspera do mês seguinte, pela data de competência gravada no movimento. Esse intervalo também vale para os contadores de status. O campo em branco permite consultar todos os meses.
